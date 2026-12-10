@@ -435,9 +435,10 @@ button{ cursor:pointer; }
 /* Reproductor de video propio */
 .video-box.tsv{ display:block; background:#000; cursor:pointer; outline:none; }
 .tsv-stage{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
-.tsv-stage iframe{ position:absolute; left:0; top:-200px; width:1920px; height:1480px; border:0; transform-origin:0 200px; }
+/* El reproductor se hace más alto que el recuadro y se corre para arriba: así quedan afuera los carteles de YouTube, sin achicarlo con transform (eso dejaba franjas y a veces la imagen en negro) */
+.tsv-stage iframe{ position:absolute; left:0; top:-18.5185%; width:100%; height:137.037%; border:0; }
 .tsv.native .tsv-stage{ pointer-events:auto; }
-.tsv.cc-on .tsv-stage iframe{ top:0; height:1080px; transform-origin:0 0; }
+.tsv.cc-on .tsv-stage iframe{ top:0; height:100%; }
 .tsv-cc{ font:800 12px "Inter",sans-serif; letter-spacing:.02em; border:1.5px solid rgba(255,255,255,.55) !important; height:24px !important; min-width:30px !important; padding:0 5px !important; border-radius:5px !important; opacity:.75; }
 .tsv-cc.on{ background:#fff !important; color:#000; opacity:1; border-color:#fff !important; }
 .tsv.native .tsv-shield{ display:none; }
@@ -3856,8 +3857,7 @@ function setupVideo(boxId, vid){
   // El reproductor se arma a 1920×1080 y se achica con CSS: así YouTube manda la máxima calidad
   function fitFrame(){
     const ifr = box.querySelector('iframe'); if (!ifr) return;
-    const w = box.clientWidth, sc = w / 1920;
-    ifr.style.transform = `scale(${sc})`;
+    ifr.style.transform = '';
   }
   window.addEventListener('resize', fitFrame);
   document.addEventListener('fullscreenchange', () => setTimeout(fitFrame, 50));
