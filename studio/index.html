@@ -305,6 +305,18 @@ button{ cursor:pointer; }
 .btn.btn-send:disabled{ opacity:.45; cursor:not-allowed; background:var(--surface); }
 @media (max-width: 860px){ .q-act .btn span{ display:none; } .q-th{ width:58px; height:58px; } .q-th img{ max-width:50px; max-height:50px; } }
 
+
+/* Tilde de rollos oficiales en los tamaños */
+.size-card{ position:relative; }
+.ofi{ position:absolute; top:8px; right:8px; z-index:3; width:26px; height:26px; display:grid; place-items:center; border-radius:50%; cursor:pointer;
+  background:var(--surface); box-shadow:0 1px 4px rgba(13,17,26,.25); }
+.ofi svg{ width:20px; height:20px; display:block; }
+.ofi-tip{ position:absolute; top:32px; right:-4px; width:max-content; max-width:210px; padding:8px 11px; border-radius:9px; background:#0D1838; color:#fff;
+  font:600 12.5px/1.3 "Inter",sans-serif; text-align:left; box-shadow:0 8px 20px -8px rgba(0,0,0,.45); opacity:0; visibility:hidden; transform:translateY(-4px);
+  transition:opacity .15s, transform .15s, visibility .15s; pointer-events:none; }
+.ofi-tip small{ display:block; margin-top:3px; font-weight:500; color:#9CC0FF; }
+.ofi-tip::before{ content:""; position:absolute; top:-5px; right:12px; width:10px; height:10px; background:#0D1838; transform:rotate(45deg); }
+.is-desktop .ofi:hover .ofi-tip, .ofi.open .ofi-tip{ opacity:1; visibility:visible; transform:none; }
 /* Tamaños personalizados */
 .size-card.custom-size{ position:relative; cursor:pointer; }
 .size-card.custom-size:hover{ border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-soft); }
@@ -979,19 +991,24 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
           <span class="size-name">100 × 150 mm</span>
           <span class="size-use">Envíos y packaging</span>
         </button>
+        <button class="size-card" data-size="50x25s">
+          <span class="size-stage"><span class="size-shape" style="width:112px;height:56px"><i style="width:66px;height:14px"></i><i style="width:46px;height:4px;background:#777"></i></span></span>
+          <span class="size-name">50 × 25 mm</span>
+          <span class="size-use">Simple banda, 1 por fila</span>
+        </button>
         <button class="size-card" data-size="50x25">
           <span class="size-stage"><span style="display:flex;gap:6px"><span class="size-shape" style="width:84px;height:42px"><i style="width:50px;height:12px"></i><i style="width:34px;height:3px;background:#777"></i></span><span class="size-shape" style="width:84px;height:42px"><i style="width:50px;height:12px"></i><i style="width:34px;height:3px;background:#777"></i></span></span></span>
           <span class="size-name">50 × 25 mm</span>
           <span class="size-use">Doble banda, 2 por fila</span>
         </button>
-        <button class="size-card" id="size5040" data-size="c50x40"><span class="size-stage"><span class="size-shape" style="width:110px;height:88px;padding:8px"><i style="width:60%;height:9px"></i><i style="width:45%;height:4px;background:#777"></i></span></span><span class="size-name">50 × 40 mm</span><span class="size-use">Productos, precios y stickers</span></button>
+        <button class="size-card" id="size5040" data-size="o50x40"><span class="size-stage"><span class="size-shape" style="width:110px;height:88px;padding:8px"><i style="width:60%;height:9px"></i><i style="width:45%;height:4px;background:#777"></i></span></span><span class="size-name">50 × 40 mm</span><span class="size-use">Productos, precios y stickers</span></button>
         <button class="size-card" data-size="100x190">
           <span class="size-stage"><span class="size-shape" style="width:76px;height:144px;align-content:start;padding-top:8px"><i style="width:40px;height:3px;background:#777"></i><i style="width:76px;height:0;border-top:2px dashed #5B6888;background:none;margin:14px 0 22px"></i><i style="width:40px"></i><i style="width:50px;height:3px;background:#777"></i><i style="width:28px;height:22px;margin-top:6px"></i></span></span>
           <span class="size-name">100 × 190 mm</span>
           <span class="size-use">Con talón troquelado</span>
         </button>
         <button class="size-card edit-pdf" id="btnEditPdf"><span class="size-stage"><span class="add-plus pdf-ico"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M9 17l1-3.5 5.5-5.5 2.5 2.5-5.5 5.5z"/></svg></span></span><span class="size-name">Editar un PDF</span><span class="size-use">Tocá o arrastrá acá una etiqueta en PDF y cambiá sus datos</span></button><input type="file" id="editPdfIn" accept="application/pdf" hidden>
-      <button class="size-card add-size" id="btnNewSize"><span class="size-stage"><span class="add-plus">+</span></span><span class="size-name">Otro tamaño</span><span class="size-use">100 × 50, 55 × 44, triple banda o la medida que quieras</span></button>
+      <button class="size-card add-size" id="btnNewSize"><span class="size-stage"><span class="add-plus">+</span></span><span class="size-name">Otro tamaño</span><span class="size-use">100 × 50, 80 × 50, triple banda o la medida que quieras</span></button>
       </div>
       </section>
       <section class="tutorial">
@@ -1395,8 +1412,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SIZES = {
   '100x150': { label:'100 × 150 mm', w:100, h:150, margin:3, k:1, rotatable:true, file:'100x150' },
   '100x190': { label:'100 × 190 mm con troquel', w:100, h:190, margin:3, k:1, cut:40, file:'100x190' },
-  '50x25':   { label:'50 × 25 mm doble banda', w:50, h:25, margin:1.5, k:0.5, dual:{ pageW:103, gap:3 }, file:'50x25-doble' }
+  '50x25s':  { label:'50 × 25 mm simple banda', w:50, h:25, margin:1.5, k:0.5, file:'50x25-simple' },
+  '50x25':   { label:'50 × 25 mm doble banda', w:50, h:25, margin:1.5, k:0.5, dual:{ pageW:103, gap:3 }, file:'50x25-doble' },
+  // La etiqueta oficial "50 × 40" mide en realidad 55 × 44 mm: se muestra como 50 × 40 pero se diseña e imprime en 55 × 44
+  'o50x40':  { label:'50 × 40 mm', shown:'50 × 40', w:55, h:44, margin:2.4, k:0.55, file:'50x40' }
 };
+const dimsTxt = s => s.shown || `${s.w} × ${s.h}`;
 let canvas = null, orient = 'v', zoom = 1, manualZoom = false, showMargin = true, sizeKey = '100x150';
 const SZ = () => SIZES[sizeKey];
 const K = () => SZ().k;
@@ -1506,7 +1527,13 @@ async function loadFont(f, weight = 400, style = 'normal'){
 }
 function refreshText(o){
   try { fabric.util.clearFabricFontCache(); } catch(e){}
-  if (o && o.initDimensions){ o.initDimensions(); o.setCoords(); }
+  if (o && o.initDimensions){ o.initDimensions(); o.dirty = true; o.setCoords(); }
+}
+// Vuelve a medir todos los textos con la fuente ya cargada (si no, el texto se corre o se corta)
+function refreshAllText(c){
+  if (!c) return;
+  try { fabric.util.clearFabricFontCache(); } catch(e){}
+  c.getObjects().forEach(o => { if (o.initDimensions){ o.initDimensions(); o.dirty = true; o.setCoords(); } });
 }
 
 /* ================= Descargas ================= */
@@ -1919,8 +1946,21 @@ const T5040 = [
     T('Manipular con cuidado', { left:100, top:112, width:180, fontFamily:'Poppins', fontWeight:600, fontSize:13, fill:PAPER })
   ]}
 ];
-const TPLS = { '100x150':TEMPLATES, '100x190':T190, '50x25':T25, 'c50x40':T5040 };
-sizeFromKey('c50x40');
+// Plantillas de 50 × 40 agrandadas a la etiqueta real de 55 × 44 mm
+function scaledTpl(t, f){
+  return { id:t.id, name:t.name, build: async () => {
+    const objs = await t.build();
+    objs.forEach(o => {
+      o.set({ left:o.left * f, top:o.top * f });
+      if (o.type === 'textbox') o.set({ width:o.width * f, fontSize:o.fontSize * f });
+      else o.set({ scaleX:o.scaleX * f, scaleY:o.scaleY * f });
+      o.setCoords();
+    });
+    return objs;
+  }};
+}
+const T5544 = T5040.map(t => scaledTpl(t, 1.1));
+const TPLS = { '100x150':TEMPLATES, '100x190':T190, '50x25s':T25, '50x25':T25, 'o50x40':T5544 };
 
 const thumbCache = new Map();
 let fontsReady = Promise.resolve();
@@ -1933,6 +1973,7 @@ async function templateThumb(t, key){
   const sc = new fabric.StaticCanvas(null, { width:w, height:h, backgroundColor:'#ffffff', renderOnAddRemove:false });
   const objs = await t.build();
   objs.forEach(o => sc.add(o));
+  refreshAllText(sc);
   sc.renderAll();
   const mult = 330 / Math.max(w, h);
   const el = sc.toCanvasElement(mult);
@@ -1953,6 +1994,7 @@ function initCanvas(){
     transparentCorners:false, cornerColor:'#ffffff', cornerStrokeColor:'#024FEB', borderColor:'#024FEB',
     cornerSize:11, cornerStyle:'circle', borderScaleFactor:1.6, padding:3
   });
+  fabric.Text.prototype.objectCaching = false;   // sin caché: el texto nunca queda corrido o cortado si la fuente carga tarde
   fabric.Textbox.prototype.set({ cursorColor:'#024FEB', selectionColor:'rgba(2,79,235,.22)', editingBorderColor:'#024FEB' });
   canvas = new fabric.Canvas('c', { width:W(), height:H(), backgroundColor:PAPER, preserveObjectStacking:true, stopContextMenu:true, uniformScaling:true });
 
@@ -2010,8 +2052,7 @@ function initCanvas(){
   if (document.fonts && document.fonts.addEventListener){
     document.fonts.addEventListener('loadingdone', () => {
       if (!canvas) return;
-      try { fabric.util.clearFabricFontCache(); } catch(e){}
-      canvas.getObjects().forEach(o => { if (o.initDimensions){ o.initDimensions(); o.setCoords(); } });
+      refreshAllText(canvas);
       canvas.requestRenderAll();
     });
   }
@@ -2194,6 +2235,8 @@ function restore(s){
   return new Promise(res => {
     restoring = true;
     const d = JSON.parse(s);
+    const old5040 = d.size === 'c50x40';
+    if (old5040) d.size = 'o50x40';
     if (d.size && sizeFromKey(d.size) && d.size !== sizeKey){ sizeKey = d.size; }
     orient = d.orient || 'v';
     sepMode = !!d.sep;
@@ -2208,6 +2251,10 @@ function restore(s){
       const walk = arr => arr.forEach(o => { if (o.tsNeedStyle){ delete o.tsNeedStyle; pend.push(o); } if (o._objects) walk(o._objects); });
       walk(canvas.getObjects());
       for (const o of pend){ if (o.imgStyle !== 'original' || o.imgInvert){ try { await applyImageStyle(o); } catch(e){} } }
+      if (old5040){
+        const dx = (orient === 'v' ? 2.5 : 2) * MM, dy = (orient === 'v' ? 2 : 2.5) * MM;
+        canvas.getObjects().forEach(o => { o.set({ left:o.left + dx, top:o.top + dy }); o.setCoords(); });
+      }
       canvas.getObjects().forEach(o => {
         if (o.tsType === 'qr') o.setControlsVisibility({ mt:false, mb:false, ml:false, mr:false });
         if (o.tsType === 'line') o.setControlsVisibility({ mt:false, mb:false });
@@ -2981,7 +3028,7 @@ function labelCanvasEl(mult){
   return canvas.toCanvasElement(mult, { left:CP.x, top:CP.y, width:Math.round(W() * zoom), height:Math.round(H() * zoom) });
 }
 function renderLabelCanvas(){
-  const sel = active(); canvas.discardActiveObject(); canvas.renderAll();
+  const sel = active(); canvas.discardActiveObject(); refreshAllText(canvas); canvas.renderAll();
   const src = labelCanvasEl(EXPORT_SCALE / zoom);
   if (sel){ canvas.setActiveObject(sel); canvas.requestRenderAll(); }
   return src;
@@ -3067,7 +3114,7 @@ function exportDialog(mode){
   const m = $('#modal'), c = $('#modalCard'), s = SZ();
   const sep = isSep();
   const lanesN = s.dual ? (s.dual.lanes || 2) : 1;
-  const sizeTxt = s.dual ? `${String(s.dual.pageW).replace('.', ',')} × ${s.h} mm (${lanesN === 3 ? 'triple' : 'doble'} banda)` : s.cut ? '100 × 190 mm, con el talón de 40 mm arriba' : `${s.w} × ${s.h} mm`;
+  const sizeTxt = s.dual ? `${String(s.dual.pageW).replace('.', ',')} × ${s.h} mm (${lanesN === 3 ? 'triple' : 'doble'} banda)` : s.cut ? '100 × 190 mm, con el talón de 40 mm arriba' : `${dimsTxt(s)} mm`;
   const intro = queueing
     ? 'La etiqueta se manda a tu compu. La imprimís desde ahí, en Impresiones.'
     : printing
@@ -3075,7 +3122,7 @@ function exportDialog(mode){
     : sep ? 'Se descarga la fila de 103 × 25 mm con tus dos etiquetas, lista para el rollo doble banda.'
     : s.dual ? `Se arma un archivo de ${sizeTxt} con ${lanesN === 3 ? 'tres' : 'dos'} etiquetas por fila.`
     : s.cut ? 'Se descarga en 100 × 190 mm, con el talón de 40 mm arriba.'
-    : `Se descarga en ${s.w} × ${s.h} mm. Abrila e imprimila en tu TagShip como cualquier etiqueta.`;
+    : `Se descarga en ${dimsTxt(s)} mm. Abrila e imprimila en tu TagShip como cualquier etiqueta.`;
   c.innerHTML = `<h2>${queueing ? 'Mandar a imprimir' : printing ? 'Imprimir etiqueta' : 'Descargar etiqueta'}</h2><p>${intro}</p>
     <div ${printing || queueing ? 'hidden' : ''}><div class="lbl"><span>Formato</span></div>
     <div class="seg" id="exFmt"><button data-f="pdf" class="on">PDF (recomendado)</button><button data-f="png">Imagen PNG</button></div></div>
@@ -3249,7 +3296,7 @@ function promptName(title, text, value, okLabel = 'Guardar'){
 }
 function defaultName(){
   const d = new Date();
-  return `Etiqueta ${SZ().w} × ${SZ().h} · ${d.toLocaleDateString('es-AR', { day:'numeric', month:'numeric' })}`;
+  return `Etiqueta ${dimsTxt(SZ())} · ${d.toLocaleDateString('es-AR', { day:'numeric', month:'numeric' })}`;
 }
 async function saveNow(){
   if (!current.id){
@@ -3374,11 +3421,13 @@ async function applyTemplate(t, fromEditor){
     orient = 'v';
     if (!fromEditor) sepMode = false;
     if (t){
+      await fontsReady;
       const objs = await t.build(); objs.forEach(o => canvas.add(o));
       if (isSep()){
         const off = (SZ().w + SZ().dual.gap) * MM;
         (await t.build()).forEach(o => { o.set('left', o.left + off); o.setCoords(); canvas.add(o); });
       }
+      refreshAllText(canvas);
     }
     canvas.requestRenderAll();
   };
@@ -3494,6 +3543,36 @@ $('#btnHome').onclick = () => goHome();
 $$('.ts-word[href="#"]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!$('#editor').hidden && !(await goHome())) return; goSection('start'); });
 $('#tplBack').onclick = () => show('home');
 $$('[data-size]').forEach(b => b.onclick = () => { sizeKey = b.dataset.size; orient = 'v'; sepMode = false; show('tpl'); buildTemplateScreen(); });
+/* ---- Tilde "Rollos oficiales de TagShip": lleva a comprar el rollo en Mercado Libre ---- */
+const ML_TIENDA = 'https://www.mercadolibre.com.ar/pagina/tagship';
+const ROLLOS_ML = {
+  '100x150':'https://articulo.mercadolibre.com.ar/MLA-3627347742',
+  '100x190':'https://articulo.mercadolibre.com.ar/MLA-4154600520',
+  '50x25':'https://articulo.mercadolibre.com.ar/MLA-2148781255',
+  '50x25s':ML_TIENDA,
+  'o50x40':ML_TIENDA
+};
+const OFI_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#024FEB" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3 3.2.1z"/><path d="M7.8 12.2l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+$$('#home .size-card[data-size]').forEach(card => {
+  const url = ROLLOS_ML[card.dataset.size]; if (!url) return;
+  const t = document.createElement('span');
+  t.className = 'ofi'; t.setAttribute('role', 'link'); t.tabIndex = 0;
+  t.setAttribute('aria-label', 'Rollos oficiales de TagShip: comprar en Mercado Libre');
+  t.innerHTML = OFI_SVG + '<span class="ofi-tip">Rollos oficiales de TagShip<small>Comprar en Mercado Libre ›</small></span>';
+  const go = () => window.open(url, '_blank', 'noopener');
+  t.addEventListener('click', e => {
+    e.stopPropagation(); e.preventDefault();
+    // en el celu el primer toque muestra el cartel y el segundo lleva a Mercado Libre
+    if (IS_PHONE && !t.classList.contains('open')){
+      $$('.ofi.open').forEach(x => x.classList.remove('open'));
+      t.classList.add('open'); return;
+    }
+    t.classList.remove('open'); go();
+  });
+  t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); go(); } });
+  card.appendChild(t);
+});
+document.addEventListener('click', e => { if (!e.target.closest('.ofi')) $$('.ofi.open').forEach(x => x.classList.remove('open')); });
 $('#btnSave').onclick = () => saveNow();
 $('#btnInsertPdf').onclick = () => $('#insertPdfIn').click();
 $('#insertPdfIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) insertPdfFile(f); };
@@ -4545,7 +4624,7 @@ paintInstall();
 
 /* ================= Tamaños personalizados ================= */
 const SIZE_PRESETS = [
-  { w:100, h:50 }, { w:55, h:44 }, { w:80, h:50 }, { w:50, h:25 }, { w:29, h:20, lanes:3 }, { w:100, h:100 }
+  { w:100, h:50 }, { w:60, h:40 }, { w:80, h:50 }, { w:50, h:25 }, { w:29, h:20, lanes:3 }, { w:100, h:100 }
 ];
 const keyOf = (w, h, lanes, gap) => `c${+w}x${+h}${lanes > 1 ? '-' + lanes + 'b' + (gap != null && +gap !== 3 ? '-g' + (+gap) : '') : ''}`;
 let mySizes = [];
