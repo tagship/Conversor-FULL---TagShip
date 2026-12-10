@@ -3111,7 +3111,7 @@ function printPages(pages){
     doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>TagShip</title><style>
       @page{ size:${w}mm ${h}mm; margin:0; }
       html,body{ margin:0; padding:0; background:#fff; }
-      .pg{ width:${w}mm; height:${h}mm; overflow:hidden; page-break-after:always; break-after:page; display:flex; align-items:flex-start; justify-content:flex-start; }
+      .pg{ width:${w}mm; height:calc(${h}mm - 0.5mm); overflow:hidden; page-break-after:always; break-after:page; display:flex; align-items:flex-start; justify-content:flex-start; }
       .pg:last-child{ page-break-after:auto; break-after:auto; }
       img{ display:block; image-rendering:pixelated; }
     </style></head><body>${pages.map(p => `<div class="pg"><img src="${p.url}" style="width:${p.w}mm;height:${p.h}mm"></div>`).join('')}</body></html>`);
