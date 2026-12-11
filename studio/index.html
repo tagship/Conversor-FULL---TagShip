@@ -205,7 +205,9 @@ button{ cursor:pointer; }
 .new-band span.nb-txt{ display:block; font-size:14px; color:rgba(255,255,255,.85); line-height:1.35; }
 .new-band .btn{ background:#fff; color:#0D111A; border-color:#fff; white-space:nowrap; }
 .new-band .btn:hover{ background:#EEF3FF; }
-@media (max-width:860px){ .new-band{ grid-template-columns:minmax(0,1fr); gap:10px; padding:16px; } .new-pill{ justify-self:start; } .new-band .btn{ justify-self:stretch; } }
+.new-band.has-gif{ grid-template-columns:auto minmax(0,1fr) auto minmax(0,280px); }
+.new-band .nb-gif{ display:block; width:100%; height:auto; border-radius:12px; background:#fff; box-shadow:0 6px 18px rgba(0,0,0,.18); }
+@media (max-width:860px){ .new-band, .new-band.has-gif{ grid-template-columns:minmax(0,1fr); gap:10px; padding:16px; } .new-pill{ justify-self:start; } .new-band .btn{ justify-self:stretch; } }
 .st-new{ margin-left:auto; padding:3px 6px; flex:none; border-radius:999px; background:var(--blue); color:#fff; font:800 10px/1 "Poppins",sans-serif; letter-spacing:.05em; }
 .inst-tip{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; margin:0 0 14px; padding:14px; border-radius:14px; background:var(--blue-soft); border:1px solid var(--blue); }
 .inst-tip .new-pill{ margin-top:2px; }
@@ -971,10 +973,11 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
   <main class="st-main">
     <!-- ============ INICIO ============ -->
     <div id="start">
-      <section class="new-band">
+      <section class="new-band has-gif">
         <span class="new-pill">NUEVO</span>
         <div><b>Imprimí cada rollo en su tamaño justo</b><span class="nb-txt">Instalá todos los tamaños una vez y elegí tu rollo al imprimir.</span></div>
         <button class="btn big" data-go="guide">Instalar mis etiquetas</button>
+        <img class="nb-gif" src="/icons/como-imprimir-destino.gif" alt="Elegís tu rollo en Destino y la etiqueta sale en su medida: 100x150, 50x40 y 50x25" width="560" height="367" loading="lazy">
       </section>
       <section class="hero2">
         <div class="hero2-text">
