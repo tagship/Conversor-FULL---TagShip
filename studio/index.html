@@ -3148,7 +3148,15 @@ function dualRow(img, count){
 }
 /* ---- Impresión directa (abre la ventana de impresión del navegador) ---- */
 const PRINTER_ICO = '<svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>';
-function printPages(pages){
+// Imprime directo por la TagShip si esta compu tiene la impresión automática; si no, abre la ventana del navegador.
+// Devuelve 'direct', 'cancel' o 'window'.
+async function printPages(pages, name = 'Etiqueta'){
+  const r = await directPrint(pages, name);
+  if (r) return r;
+  await browserPrint(pages);
+  return 'window';
+}
+function browserPrint(pages){
   // pages: [{ url, w, h }] con medidas en mm
   return new Promise((res, rej) => {
     let ifr = document.getElementById('printFrame');
@@ -3177,7 +3185,11 @@ function printPages(pages){
     });
   });
 }
-async function printPdfBytes(bytes){
+async function printPdfBytes(bytes, name){
+  if (usesDirect()){
+    const r = await directPrint(await pdfToPages(bytes), name);
+    if (r) return r;
+  }
   await ensurePdfJs();
   const pdf = await window.pdfjsLib.getDocument({ data:bytes.slice ? bytes.slice() : new Uint8Array(bytes), isEvalSupported:false }).promise;
   const pages = [], pxPerPt = (8 * 25.4) / 72;   // 8 puntos por mm = 203 dpi
@@ -3192,7 +3204,8 @@ async function printPdfBytes(bytes){
     await page.render({ canvasContext:ctx, viewport:vp }).promise;
     pages.push({ url:c.toDataURL('image/png'), w:+ptToMm(v1.width).toFixed(2), h:+ptToMm(v1.height).toFixed(2) });
   }
-  await printPages(pages);
+  await browserPrint(pages);
+  return 'window';
 }
 // Instalador único (todos los tamaños) y nombre de la impresora de cada rollo oficial
 const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent || '');
@@ -3214,7 +3227,10 @@ function exportDialog(mode){
   const sep = isSep();
   const lanesN = s.dual ? (s.dual.lanes || 2) : 1;
   const sizeTxt = s.dual ? `${String(s.dual.pageW).replace('.', ',')} × ${s.h} mm (${lanesN === 3 ? 'triple' : 'doble'} banda)` : s.cut ? '100 × 190 mm, con el talón de 40 mm arriba' : `${dimsTxt(s)} mm`;
-  const intro = queueing
+  const direct = printing && usesDirect();
+  const intro = direct
+    ? `Sale directo por tu TagShip en ${sizeTxt}. Tiene que tener puesto ese rollo.`
+    : queueing
     ? 'La etiqueta se manda a tu compu. La imprimís desde ahí, en Impresiones.'
     : printing
     ? `Se abre la ventana de impresión con tu etiqueta en ${sizeTxt}. ${INSTALADORES[sizeKey] && isInstalled() ? `En <b>Destino</b> elegí <b>${INSTALADORES[sizeKey].imp}</b>.` : PRINT_HINT}`
@@ -3222,7 +3238,7 @@ function exportDialog(mode){
     : s.dual ? `Se arma un archivo de ${sizeTxt} con ${lanesN === 3 ? 'tres' : 'dos'} etiquetas por fila.`
     : s.cut ? 'Se descarga en 100 × 190 mm, con el talón de 40 mm arriba.'
     : `Se descarga en ${dimsTxt(s)} mm. Abrila e imprimila en tu TagShip como cualquier etiqueta.`;
-  const inst = printing && !IS_PHONE && INSTALADORES[sizeKey] && !isInstalled() ? INSTALADORES[sizeKey] : null;
+  const inst = printing && !direct && !IS_PHONE && INSTALADORES[sizeKey] && !isInstalled() ? INSTALADORES[sizeKey] : null;
   const instHTML = inst ? `<div class="inst-tip" id="instTip"><span class="new-pill">NUEVO</span><div><b>¿Ya instalaste las etiquetas de TagShip en tu ${IS_MAC ? 'Mac' : 'PC'}?</b>
       <p>Se instala una sola vez y quedan listos todos los tamaños. Después, al imprimir, elegís <b>${esc(inst.imp)}</b>. <a href="/etiquetas" id="instSteps">Ver los pasos</a></p>
       <div class="row"><a class="btn primary" href="/descargas/${INST_ZIP}" download id="instDl">Instalar etiquetas en tu ${IS_MAC ? 'Mac' : 'PC'}</a><button class="btn ghost" id="instDone">Ya las tengo instaladas</button></div></div></div>` : '';
@@ -3283,12 +3299,12 @@ function exportDialog(mode){
 
       if (action === 'print'){
         close();
-        await printPages(pages.map(cv => ({ url:urlOf(cv), w:pw, h:ph })));
+        await printPages(pages.map(cv => ({ url:urlOf(cv), w:pw, h:ph })), current.name || 'Diseño sin nombre');
         return;
       }
       if (action === 'queue'){
         const ok = await sendToQueue(current.name || 'Diseño sin nombre', 'diseño', pages.map(cv => ({ url:urlOf(cv), w:pw, h:ph })));
-        if (ok) close(); else { $('#exGo').disabled = false; $('#exAlt').disabled = false; $('#exSend').disabled = false; }
+        if (ok) close(); else if ($('#exGo')){ $('#exGo').disabled = false; $('#exAlt').disabled = false; $('#exSend').disabled = false; }
         return;
       }
       const base = 'etiqueta-tagship-' + s.file;
@@ -3750,12 +3766,13 @@ function setupTool(prefix, endpoint, downloadName, queueLabel){
         status(msg, 'error');
       } else if (action === 'print'){
         b.textContent = 'Preparando…';
-        await printPdfBytes(new Uint8Array(await (await res.blob()).arrayBuffer()));
-        status('Listo. Se abrió la ventana de impresión.', 'ok');
+        const r = await printPdfBytes(new Uint8Array(await (await res.blob()).arrayBuffer()), file.name.replace(/\.pdf$/i, ''));
+        status(r === 'direct' ? 'Listo. Sale por tu TagShip.' : r === 'cancel' ? 'No se imprimió.' : 'Listo. Se abrió la ventana de impresión.', r === 'cancel' ? '' : 'ok');
       } else if (action === 'queue'){
         b.textContent = 'Mandando…';
         const pages = await pdfToPages(new Uint8Array(await (await res.blob()).arrayBuffer()));
-        if (await sendToQueue(file.name.replace(/\.pdf$/i, '') + ' · ' + (queueLabel || (prefix === 'full-doble' ? 'Full' : 'Normales')), 'full', pages)) status('Listo. Mandado a imprimir: imprimilo desde la compu, en Impresiones.', 'ok');
+        const sent = await sendToQueue(file.name.replace(/\.pdf$/i, '') + ' · ' + (queueLabel || (prefix === 'full-doble' ? 'Full' : 'Normales')), 'full', pages);
+        if (sent) status(sent === 'auto' ? 'Listo. Sale solo por tu TagShip.' : 'Listo. Mandado a imprimir: imprimilo desde la compu, en Impresiones.', 'ok'); else status('No se mandó a imprimir.', '');
       } else {
         const r = await saveFile(await res.blob(), downloadName);
         if (r === 'saved') status('Listo. Se descargó tu PDF.', 'ok');
@@ -4230,11 +4247,12 @@ async function cropExport(action){
     if (action === 'queue'){
       btn.textContent = 'Mandando…';
       const pages = await pdfToPages(out);
-      if (await sendToQueue((crop.name || 'PDF') + ' · recortado', 'recorte', pages)){ st.textContent = 'Listo. Mandado a imprimir: imprimilo desde la compu, en Impresiones.'; st.className = 'cv-status ok'; }
+      const sent = await sendToQueue((crop.name || 'PDF') + ' · recortado', 'recorte', pages);
+      if (sent){ st.textContent = sent === 'auto' ? 'Listo. Sale solo por tu TagShip.' : 'Listo. Mandado a imprimir: imprimilo desde la compu, en Impresiones.'; st.className = 'cv-status ok'; }
     } else if (action === 'print'){
       btn.textContent = 'Preparando…';
-      await printPdfBytes(out);
-      st.textContent = 'Listo. Se abrió la ventana de impresión.'; st.className = 'cv-status ok';
+      const pr1 = await printPdfBytes(out, crop.name || 'PDF');
+      st.textContent = pr1 === 'direct' ? 'Listo. Sale por tu TagShip.' : pr1 === 'cancel' ? 'No se imprimió.' : 'Listo. Se abrió la ventana de impresión.'; st.className = pr1 === 'cancel' ? 'cv-status' : 'cv-status ok';
     } else {
       const r = await saveFile(new Blob([out], { type:'application/pdf' }), `${crop.name || 'archivo'}-recortado.pdf`);
       if (r === 'saved'){ st.textContent = 'Listo. Se descargó tu PDF recortado.'; st.className = 'cv-status ok'; }
@@ -4643,7 +4661,8 @@ async function pdfToPages(bytes){
   return pages;
 }
 // Sube páginas [{url,w,h}] a la cola. Si no entran en una tarea, las parte en varias.
-async function sendToQueue(name, kind, pages){
+// Devuelve 'auto' si sale solo por la TagShip, true si queda en la cola, o false si no se mandó
+async function sendToQueue(name, kind, pages, known){
   if (!HAS_SERVER){ toast('La cola de impresión funciona en tagstudio.onrender.com'); return false; }
   if (!fbUser || !fbDb){ toast('Iniciá sesión con Google para usar la cola de impresión.'); return false; }
   const chunks = []; let cur = { imgs:[], map:new Map(), pages:[], size:0 };
@@ -4658,6 +4677,8 @@ async function sendToQueue(name, kind, pages){
     cur.pages.push({ i, w:p.w, h:p.h }); cur.size += 40;
   }
   if (cur.pages.length) chunks.push(cur);
+  const st = known || await agentState('estado');
+  if (st.auto && !known && !(await confirmRoll(st, pages))) return false;
   const from = deviceName(), now = Date.now();
   for (let k = 0; k < chunks.length; k++){
     const ch = chunks[k];
@@ -4665,21 +4686,43 @@ async function sendToQueue(name, kind, pages){
       imgs:ch.imgs, pages:ch.pages, from, session:QUEUE_SESSION, created: now + k });
   }
   const parts = chunks.length > 1 ? ` (${chunks.length} partes)` : '';
-  const auto = await notifyAgent();
-  toast(!auto.auto ? `Mandado a imprimir${parts}. Imprimilo desde la compu, en Impresiones.`
-    : auto.prendida ? `Mandado a imprimir${parts}. Sale solo por tu TagShip.`
+  if (st.auto) lastRoll = { k:rollKey(pages[pages.length - 1]), t:Date.now() };
+  agentState('aviso');
+  toast(!st.auto ? `Mandado a imprimir${parts}. Imprimilo desde la compu, en Impresiones.`
+    : st.prendida ? `Mandado a imprimir${parts}. Sale solo por tu TagShip.`
     : `Mandado${parts}. Tu compu parece apagada: sale solo cuando la prendas.`);
-  return true;
+  return st.auto ? 'auto' : true;
 }
 /* Impresión automática: un programita en la compu imprime solo lo que llega a la cola (agente.py) */
 async function agentCall(path){
   return fetch('/api/agente/' + path, { method:'POST', headers:{ Authorization:'Bearer ' + await fbUser.getIdToken() } });
 }
-async function notifyAgent(){
+// 'estado': { auto, prendida, rollo }. 'aviso': además le avisa a la compu que hay algo para imprimir
+async function agentState(path){
   try {
-    const r = await Promise.race([agentCall('aviso'), sleep(6000)]);
+    const r = await Promise.race([agentCall(path), sleep(6000)]);
     return r && r.ok ? await r.json() : {};
   } catch(e){ return {}; }
+}
+// Esta compu imprime directo, sin abrir la ventana del navegador
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const usesDirect = () => !IS_PHONE && HAS_SERVER && !!fbUser && !!fbDb && (lsGet('tagstudio-directo') === '1' || lsGet('tagstudio-auto') === '1');
+const rollKey = p => Math.round(p.w) + 'x' + Math.round(p.h);
+const rollName = k => ({ '103x25':'50 × 25 doble banda', '50x25':'50 × 25 simple banda', '55x44':'50 × 40' })[k] || k.replace('x', ' × ');
+// Si el tamaño no es el de la última etiqueta que salió, pregunta por el rollo antes de gastarlo
+let lastRoll = { k:null, t:0 };   // lo recién mandado desde acá, que la compu quizás todavía no informó
+async function confirmRoll(st, pages){
+  const k = rollKey(pages[0]), prev = Date.now() - lastRoll.t < 30000 ? lastRoll.k : st.rollo;
+  if (!prev || prev === k) return true;
+  return ask(`¿Ya pusiste el rollo de ${rollName(k)}?`, `La última etiqueta salió en ${rollName(prev)}. Cambiá el rollo antes de seguir.`, 'Sí, imprimir', 'Cancelar');
+}
+// 'direct' si se mandó, 'cancel' si se arrepintió, null si hay que usar la ventana del navegador
+async function directPrint(pages, name){
+  if (!usesDirect() || pages.some(p => Math.min(p.w, p.h) > 104)) return null;
+  const st = await agentState('estado');
+  if (!st.auto || !st.prendida) return null;
+  if (!(await confirmRoll(st, pages))) return 'cancel';
+  return (await sendToQueue(name, 'directo', pages, st)) ? 'direct' : null;
 }
 // En prueba: se muestra solo entrando una vez con /cola?auto=1
 try { if (new URLSearchParams(location.search).get('auto') === '1') localStorage.setItem('tagstudio-auto', '1'); } catch(e){}
@@ -4692,13 +4735,15 @@ $('#autoInstall').onclick = async () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(await r.blob()); a.download = 'TagShip-Imprimir-desde-el-celular.cmd';
     document.body.appendChild(a); a.click(); a.remove();
+    try { localStorage.setItem('tagstudio-directo', '1'); } catch(e){}
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     toast('Abrí el archivo que se descargó para instalarlo.');
   } catch(e){ toast('No se pudo preparar el instalador. Revisá tu conexión.'); }
 };
 $('#autoRemove').onclick = async () => {
   if (!fbUser || !(await ask('¿Desconectar la impresión automática?', 'Las etiquetas van a esperar en la cola hasta que las imprimas vos.', 'Desconectar'))) return;
-  try { const r = await agentCall('quitar'); toast(r.ok ? 'Listo, quedó desconectada.' : 'No se pudo desconectar. Probá de nuevo.'); }
+  try { const r = await agentCall('quitar'); if (r.ok) try { localStorage.removeItem('tagstudio-directo'); } catch(e){}
+    toast(r.ok ? 'Listo, quedó desconectada.' : 'No se pudo desconectar. Probá de nuevo.'); }
   catch(e){ toast('No se pudo desconectar. Revisá tu conexión.'); }
 };
 function startQueue(){
@@ -4730,11 +4775,16 @@ async function printItems(items){
   const all = items.flatMap(itemPages);
   const groups = [];
   all.forEach(p => { const g = groups[groups.length - 1]; if (g && g[0].w === p.w && g[0].h === p.h) g.push(p); else groups.push([p]); });
-  for (const g of groups) await printPages(g);
+  const how = [];
+  for (const g of groups){ const r = await printPages(g, items[0].name); how.push(r); if (r === 'cancel') break; }
+  return how;
 }
 async function printFromQueue(items){
   if (!items.length) return;
-  try { await printItems(items); } catch(e){ toast('No se pudo abrir la impresión.'); return; }
+  let how;
+  try { how = await printItems(items); } catch(e){ toast('No se pudo abrir la impresión.'); return; }
+  if (how.includes('cancel')) return;
+  if (how.every(r => r === 'direct')){ await removeItems(items.map(i => i.id)); return; }
   if (await ask('¿Ya salieron las etiquetas?', 'Si se imprimieron bien, las sacamos de la cola. Si cancelaste o salió algo mal, quedan para volver a imprimir.', 'Sacar de la cola', 'Dejar en la cola')){
     await removeItems(items.map(i => i.id));
   }

@@ -11,6 +11,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import secrets
 import threading
@@ -149,18 +150,33 @@ def crear():
     return Response(texto.encode("cp1252"), mimetype="application/octet-stream")
 
 
+def _situacion(uid):
+    """Si alguna compu imprime sola, si está prendida y el tamaño de la última etiqueta que salió."""
+    compus = [d.to_dict() for d in _agentes(uid).limit(5).stream()]
+    ultima = max(compus, key=lambda c: c.get("salio", 0), default={})
+    with _candado:
+        visto = _de(uid)["visto"]
+    return jsonify(auto=bool(compus), prendida=bool(compus) and time.time() - visto < PRENDIDA_SI,
+                   rollo=ultima.get("rollo"))
+
+
+@bp.post("/api/agente/estado")
+def estado_agente():
+    uid = _usuario()
+    if not uid:
+        return jsonify(error="Sin sesión."), 401
+    return _situacion(uid)
+
+
 @bp.post("/api/agente/aviso")
 def aviso():
-    """TagStudio avisa que mandó algo a la cola. Responde si va a salir solo."""
+    """TagStudio avisa que mandó algo a la cola."""
     uid = _usuario()
     if not uid:
         return jsonify(error="Sin sesión."), 401
     with _candado:
-        e = _de(uid)
-        e["aviso"] = True
-        visto = e["visto"]
-    auto = bool(list(_agentes(uid).limit(1).stream()))
-    return jsonify(auto=auto, prendida=auto and time.time() - visto < PRENDIDA_SI)
+        _de(uid)["aviso"] = True
+    return jsonify(ok=True)
 
 
 @bp.post("/api/agente/quitar")
@@ -191,7 +207,8 @@ def trabajo():
             return Response(status=204)
         e["aviso"], e["consulta"] = False, ahora
     try:
-        if not _agentes(uid).document(c["c"]).get().exists:
+        compu = _agentes(uid).document(c["c"]).get()
+        if not compu.exists:
             return jsonify(error="Esta compu ya no está conectada."), 401
         docs = list(_cola(uid).where("created", ">=", c["d"]).order_by("created").limit(1).stream())
     except Exception:
@@ -202,8 +219,14 @@ def trabajo():
         return Response(status=204)
     with _candado:
         _de(uid)["aviso"] = True        # puede haber más: que vuelva a preguntar
+    item = docs[0].to_dict()
+    if item.get("pages"):
+        p = item["pages"][-1]
+        rollo = f"{math.floor(p['w'] + .5)}x{math.floor(p['h'] + .5)}"
+        if (compu.to_dict() or {}).get("rollo") != rollo:
+            compu.reference.set({"rollo": rollo, "salio": int(ahora)}, merge=True)
     z = zlib.compressobj(6, zlib.DEFLATED, 31)
-    cuerpo = b"".join(z.compress(parte) for parte in trabajo_tspl(docs[0].to_dict())) + z.flush()
+    cuerpo = b"".join(z.compress(parte) for parte in trabajo_tspl(item)) + z.flush()
     return Response(cuerpo, mimetype="application/octet-stream", headers={"X-Trabajo": docs[0].id})
 
 
