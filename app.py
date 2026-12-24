@@ -25,6 +25,10 @@ app = Flask(__name__)
 from cuentas import bp as cuentas_bp
 app.register_blueprint(cuentas_bp)
 
+# Impresión automática: la compu imprime sola lo que se manda desde el celular
+from agente import bp as agente_bp
+app.register_blueprint(agente_bp)
+
 # Editar PDF (convierte una página en elementos editables)
 from editarpdf import bp as editarpdf_bp
 app.register_blueprint(editarpdf_bp)

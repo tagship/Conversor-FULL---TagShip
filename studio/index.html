@@ -311,6 +311,9 @@ button{ cursor:pointer; }
 .q-wrap{ max-width:860px; margin:0 auto; }
 .q-bar{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 16px; border:1px solid var(--line); border-radius:14px; margin-bottom:14px; }
 .q-count{ font-size:13px; font-weight:600; color:var(--muted); }
+.q-auto{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; padding:14px 16px; border:1px solid var(--line); border-radius:14px; background:var(--blue-soft); }
+.q-auto[hidden], .is-phone .q-auto{ display:none; }
+.q-auto > div{ flex:1; min-width:220px; } .q-auto small{ display:block; margin-top:3px; color:var(--muted); }
 .q-tools{ display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; align-items:center; }
 .q-list{ display:grid; gap:10px; }
 .q-item{ display:flex; align-items:center; gap:14px; padding:12px; border:1px solid var(--ink); border-radius:14px; background:var(--surface); }
@@ -1311,6 +1314,11 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
         <p class="crop-sub only-phone">Lo que mandás a imprimir espera acá. Imprimilo desde la compu, en esta misma sección.</p>
       </header>
       <div class="q-wrap">
+        <div class="q-auto only-desktop" id="queueAuto" hidden>
+          <div><b>Que la compu imprima sola</b><small>Instalalo una vez en esta compu con Windows. Lo que mandes desde el celular sale directo por la TagShip, mientras la compu esté prendida.</small></div>
+          <button class="btn primary" id="autoInstall">Instalar</button>
+          <button class="btn ghost" id="autoRemove">Desconectar</button>
+        </div>
         <div class="q-tools" id="queueTools" hidden>
           <button class="btn primary only-desktop" id="queuePrintAll"><svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>Imprimir todo</button>
           <button class="btn ghost" id="queueClear">Vaciar cola</button>
@@ -4366,7 +4374,7 @@ paintThemeButtons();
   if (location.hash === '#full' || path === '/full') show('full');
   else if (location.hash === '#crop' || path === '/recortar') show('crop');
   else if (location.hash === '#home' || path === '/disenos') show('home');
-  else if (location.hash === '#queue' || path === '/cola') show('queue');
+  else if (location.hash === '#queue' || path === '/cola') setTimeout(() => show('queue'));   // después de cargar la cola, que se define más abajo
   else if (location.hash === '#guide' || path === '/etiquetas') show('guide');
   else if (location.hash === '#tips' || path === '/tips') show('tips');
   else show('start');
@@ -4656,9 +4664,43 @@ async function sendToQueue(name, kind, pages){
     await queueCol().add({ name: chunks.length > 1 ? `${name} (${k + 1}/${chunks.length})` : name, kind,
       imgs:ch.imgs, pages:ch.pages, from, session:QUEUE_SESSION, created: now + k });
   }
-  toast(`Mandado a imprimir${chunks.length > 1 ? ` (${chunks.length} partes)` : ''}. Imprimilo desde la compu, en Impresiones.`);
+  const parts = chunks.length > 1 ? ` (${chunks.length} partes)` : '';
+  const auto = await notifyAgent();
+  toast(!auto.auto ? `Mandado a imprimir${parts}. Imprimilo desde la compu, en Impresiones.`
+    : auto.prendida ? `Mandado a imprimir${parts}. Sale solo por tu TagShip.`
+    : `Mandado${parts}. Tu compu parece apagada: sale solo cuando la prendas.`);
   return true;
 }
+/* Impresión automática: un programita en la compu imprime solo lo que llega a la cola (agente.py) */
+async function agentCall(path){
+  return fetch('/api/agente/' + path, { method:'POST', headers:{ Authorization:'Bearer ' + await fbUser.getIdToken() } });
+}
+async function notifyAgent(){
+  try {
+    const r = await Promise.race([agentCall('aviso'), sleep(6000)]);
+    return r && r.ok ? await r.json() : {};
+  } catch(e){ return {}; }
+}
+// En prueba: se muestra solo entrando una vez con /cola?auto=1
+try { if (new URLSearchParams(location.search).get('auto') === '1') localStorage.setItem('tagstudio-auto', '1'); } catch(e){}
+try { $('#queueAuto').hidden = !HAS_SERVER || localStorage.getItem('tagstudio-auto') !== '1'; } catch(e){}
+$('#autoInstall').onclick = async () => {
+  if (!fbUser){ toast('Iniciá sesión con Google primero.'); return; }
+  try {
+    const r = await agentCall('crear');
+    if (!r.ok){ toast((await r.json()).error || 'No se pudo preparar el instalador.'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await r.blob()); a.download = 'TagShip-Imprimir-desde-el-celular.cmd';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Abrí el archivo que se descargó para instalarlo.');
+  } catch(e){ toast('No se pudo preparar el instalador. Revisá tu conexión.'); }
+};
+$('#autoRemove').onclick = async () => {
+  if (!fbUser || !(await ask('¿Desconectar la impresión automática?', 'Las etiquetas van a esperar en la cola hasta que las imprimas vos.', 'Desconectar'))) return;
+  try { const r = await agentCall('quitar'); toast(r.ok ? 'Listo, quedó desconectada.' : 'No se pudo desconectar. Probá de nuevo.'); }
+  catch(e){ toast('No se pudo desconectar. Revisá tu conexión.'); }
+};
 function startQueue(){
   stopQueue();
   if (!fbUser || !fbDb || accessState !== 'active') return;
