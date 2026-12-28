@@ -4,7 +4,7 @@ window.MiniStudio = function(ed){
 "use strict";
 const { $, esc, toast, ask, sleep, MM, INK, PAPER, T, R, L, pos } = ed;
 
-const ANCHO = 48;          // mm que imprime el cabezal (el rollo mide 57)
+const ANCHO = 48;          // mm que imprime el cabezal, probado con la máquina: si se manda más ancho sale desarmado (el rollo mide 57)
 const PUNTOS = 384;        // puntos del cabezal, 8 por mm
 const LARGO_MIN = 10, LARGO_MAX = 500, ROLLO_MM = 3000;
 const clave = mm => 'c' + ANCHO + 'x' + Math.max(LARGO_MIN, Math.min(LARGO_MAX, Math.round(mm)));
@@ -12,7 +12,7 @@ const coma = n => String(Math.round(n * 10) / 10).replace('.', ',');
 
 /* ================= La impresora ================= */
 // Comandos de la LuckJingle S1. El avance final (1B 4A) lo decide quien imprime: por eso acá el margen es corto.
-const mini = { enviar:null, nombre:'', via:'', ok:null, dispositivo:null };
+const mini = { enviar:null, ok:null, dispositivo:null };
 const avisarConexion = () => {
   const b = $('#mnConn'); if (!b) return;
   b.classList.toggle('on', !!mini.enviar);
@@ -35,7 +35,7 @@ async function engancharBluetooth(d){
   await avisos.startNotifications();
   avisos.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; recibido(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
   mini.enviar = b => w.writeValueWithResponse ? w.writeValueWithResponse(b) : w.writeValue(b);
-  mini.via = 'ble'; mini.dispositivo = d;
+  mini.dispositivo = d;
   avisarConexion();
 }
 async function conectarBluetooth(){
@@ -43,30 +43,15 @@ async function conectarBluetooth(){
   if (d !== mini.dispositivo) d.addEventListener('gattserverdisconnected', perdida);
   await engancharBluetooth(d);
 }
-async function conectarCable(){
-  const p = await navigator.serial.requestPort({ filters:[{ usbVendorId:0x3021 }] });
-  await p.open({ baudRate:115200 });
-  const w = p.writable.getWriter(), r = p.readable.getReader();
-  (async () => {
-    try { for (;;){ const { value, done } = await r.read(); if (done) break; recibido(value); } } catch(e){}
-    try { r.releaseLock(); w.releaseLock(); await p.close(); } catch(e){}
-    perdida();
-  })();
-  await sleep(500);
-  mini.enviar = b => w.write(b); mini.via = 'usb'; mini.dispositivo = null;
-  avisarConexion();
-}
 const hayBluetooth = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
-const hayCable = () => !!(navigator.serial && navigator.serial.requestPort);
 
 // Abre la ventana para conectar. Devuelve true si quedó conectada
 function conectar(){
   return new Promise(res => {
-    if (!hayBluetooth() && !hayCable()){ ayudaSinBluetooth(); res(false); return; }
+    if (!hayBluetooth()){ ayudaSinBluetooth(); res(false); return; }
     const m = $('#modal'), c = $('#modalCard');
     c.innerHTML = `<h2>Conectá tu Mini</h2><p>Prendela y cerrá la app LuckJingle si la tenés abierta: la Mini se conecta con una sola cosa a la vez.</p>
-      <div class="mn-opt" ${hayBluetooth() ? '' : 'hidden'}><b>Sin cable</b><p>Se abre una lista del navegador. Elegí tu impresora y tocá Vincular.</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button></div>
-      <div class="mn-opt" ${hayCable() ? '' : 'hidden'}><b>Con el cable USB</b><p>Para computadoras sin Bluetooth.</p><button class="btn ghost" id="mnUsb">Conectar por cable</button></div>
+      <div class="mn-opt"><p>Se abre una lista del navegador. Elegí tu impresora y tocá Vincular.</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button></div>
       <p class="err" id="mnErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" id="mnNo">Cancelar</button></div>`;
     m.hidden = false;
     const fin = v => { m.hidden = true; res(v); };
@@ -74,19 +59,19 @@ function conectar(){
       $('#mnErr').textContent = '';
       try { await fn(); toast('Mini conectada'); fin(true); }
       catch(e){
-        if (e && e.name === 'NotFoundError' && /cancel|chooser|No port/i.test(e.message || '')) return;
+        if (e && e.name === 'NotFoundError' && /cancel|chooser/i.test(e.message || '')) return;
         console.error(e);
         if ($('#mnErr')) $('#mnErr').textContent = 'No se pudo conectar. Fijate que esté prendida y que sea la Mini la que elegiste, y probá de nuevo.' + (ed.isIOS() ? ' Si no apareció ninguna lista, revisá en Ajustes → Bluefy que Bluetooth esté permitido.' : '') + ' (Detalle: ' + textoError(e) + ')';
       }
     };
-    $('#mnBle').onclick = probar(conectarBluetooth); $('#mnUsb').onclick = probar(conectarCable);
+    $('#mnBle').onclick = probar(conectarBluetooth);
     $('#mnNo').onclick = () => fin(false);
     m.onclick = e => { if (e.target === m) fin(false); };
   });
 }
 async function asegurarConexion(){
   if (mini.enviar) return true;
-  if (mini.via === 'ble' && mini.dispositivo){ try { await engancharBluetooth(mini.dispositivo); return true; } catch(e){} }
+  if (mini.dispositivo){ try { await engancharBluetooth(mini.dispositivo); return true; } catch(e){} }
   return conectar();
 }
 
@@ -127,9 +112,9 @@ async function imprimirTira(tira, o, avance){
   let confirmo = true, hechas = 0;
   while (hechas < tira.length && !o.cancelado){
     const parte = tira.slice(hechas, hechas + BLOQUE), h = parte.length;
-    const by = parte[0].length, b = new Uint8Array(8 + by * h);
-    b.set([0x1d, 0x76, 0x30, 0, by, 0, h & 255, h >> 8]);
-    parte.forEach((f, i) => b.set(f, 8 + i * by));
+    const b = new Uint8Array(8 + 48 * h);
+    b.set([0x1d, 0x76, 0x30, 0, 48, 0, h & 255, h >> 8]);
+    parte.forEach((f, i) => b.set(f, 8 + i * 48));
     const ok = esperarOK(h * 60 + 30000);   // tope: lo que tarda en mandarse más lo que tarda en imprimir
     await mandar(b, f => avance((hechas + h * f) / tira.length));
     confirmo = await ok && confirmo;
@@ -159,7 +144,7 @@ function imprimir(){
   const filas = recortar(aRenglones(dibujoActual()));
   const m = $('#modal'), c = $('#modalCard');
   let copias = 1;
-  const sinConexion = !hayBluetooth() && !hayCable();
+  const sinConexion = !hayBluetooth();
   const tira = () => armarTira(filas, Object.assign({ copias }, pref));
   c.innerHTML = `<h2>Imprimir</h2>
     <div class="lbl"><span>Copias</span></div>
@@ -196,8 +181,8 @@ function imprimir(){
   };
   pintar();
 }
-async function conProgreso(tira, extra){
-  const m = $('#modal'), c = $('#modalCard'), o = Object.assign({}, pref, { cancelado:false }, extra);
+async function conProgreso(tira){
+  const m = $('#modal'), c = $('#modalCard'), o = Object.assign({}, pref, { cancelado:false });
   c.innerHTML = `<h2>Imprimiendo</h2><p id="mnTxt">No cierres esta página hasta que termine.</p><div class="mn-bar"><i id="mnBar"></i></div>
     <div class="modal-actions"><button class="btn ghost" id="mnStop">Frenar</button></div>`;
   m.hidden = false; m.onclick = null;
@@ -213,34 +198,6 @@ async function conProgreso(tira, extra){
     toast('Se cortó la conexión con la Mini. Apagala, prendela y probá de nuevo.');
   }
   if (luz) luz.release().catch(() => {});
-}
-
-/* ---- Prueba del ancho (/mini?prueba=ancho) ---- */
-// Una regla en milímetros que arranca en el borde izquierdo del cabezal. Con 56 bytes por renglón se ve si la máquina imprime más de 48 mm
-function regla(bytes, titulo){
-  const an = bytes * 8, cv = document.createElement('canvas'); cv.width = an; cv.height = 96;
-  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, an, 96); x.fillStyle = '#000';
-  x.fillRect(0, 0, an, 10);
-  for (let mm = 0; mm <= bytes; mm++) x.fillRect(Math.min(mm * 8, an - 2), 10, 2, mm % 5 ? 12 : 24);
-  x.font = '700 20px Arial'; x.textBaseline = 'top';
-  for (let mm = 5; mm < bytes; mm += 5){ x.textAlign = 'center'; x.fillText(mm, mm * 8, 38); }
-  x.textAlign = 'left'; x.fillText(titulo, 4, 68);
-  const p = x.getImageData(0, 0, an, 96).data, filas = [];
-  for (let y = 0; y < 96; y++){ const f = new Uint8Array(bytes); for (let i = 0; i < an; i++) if (p[(y * an + i) * 4] < 128) f[i >> 3] |= 128 >> (i & 7); filas.push(f); }
-  return filas;
-}
-function pruebaAncho(){
-  const m = $('#modal'), c = $('#modalCard');
-  c.innerHTML = `<h2>Prueba del ancho</h2><p>Imprimí las dos reglas y sacales una foto juntas, con los bordes del papel a la vista. Si la 2 sale rara o no responde, apagá y prendé la Mini.</p>
-    <div class="row"><button class="btn primary" data-b="48">Regla 1</button> <button class="btn primary" data-b="56">Regla 2</button></div>
-    <div class="modal-actions"><button class="btn ghost" id="mnNo">Cerrar</button></div>`;
-  m.hidden = false; m.onclick = null;
-  c.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => {
-    const n = +b.dataset.b;
-    if (await asegurarConexion()) await conProgreso(regla(n, n === 48 ? 'REGLA 1' : 'REGLA 2'), { margen:5 });
-    pruebaAncho();
-  });
-  $('#mnNo').onclick = () => { m.hidden = true; };
 }
 
 /* ---- iPhone y navegadores sin Bluetooth ---- */
@@ -548,7 +505,6 @@ $('#rail').insertBefore(rb, document.querySelector('#rail [data-tool="layers"]')
 $('#btnInsertPdf').hidden = true;
 (async () => { for (let i = 0; i < todas.length; i++){ try { const u = await ed.templateThumb(todas[i].t, todas[i].k); tpl.querySelector(`[data-i="${i}"] span`).innerHTML = `<img src="${u}" alt="">`; } catch(e){ console.error(e); } } })();
 // Le pide al navegador que no borre los diseños guardados cuando le falta espacio
-if (new URLSearchParams(location.search).get('prueba') === 'ancho') pruebaAncho();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 return { print:imprimir, resize:definirLargo, stopDrawing:dejarDeDibujar, acomodar, pintarCorte, ubicar, marco, girar, zona, infoLargo, zoom:zoomJusto, plantillas:plantillasCajon,
