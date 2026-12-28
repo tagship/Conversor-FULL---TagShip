@@ -103,13 +103,6 @@ function aRenglones(cv){
   }
   return filas;
 }
-function sacarBlanco(filas){
-  const tinta = f => f.some(b => b);
-  let a = filas.findIndex(tinta), b = filas.length - 1;
-  if (a < 0) return filas;
-  while (!tinta(filas[b])) b--;
-  return filas.slice(Math.max(0, a - 8), Math.min(filas.length, b + 9));   // deja 1 mm
-}
 function armarTira(filas, o){
   const blanca = new Uint8Array(48), corte = new Uint8Array(48).fill(0xF0), sep = [];
   const n = Math.round(o.separacion * 8);
@@ -120,9 +113,6 @@ function armarTira(filas, o){
 }
 
 /* ---- Mandar a la impresora ---- */
-// Formas de volver el papel atrás antes de imprimir, para achicar el margen de arriba (en prueba: /mini?prueba=margen).
-// Son 3 mm como mucho: si vuelve más que la distancia entre el cabezal y el corte, imprime fuera del papel.
-const RETROCESOS = { 2:[0x1b, 0x4b, 24], 3:[0x1f, 0x11, 0x11, 24], 4:[0x1f, 0x11, 0x51], 5:[0x1b, 0x6a, 24] };
 const BLOQUE = 1000;   // renglones por bloque: se puede cancelar entre uno y otro
 async function imprimirTira(tira, o, avance){
   const pausa = o.rapido ? 8 : 35;
@@ -134,13 +124,12 @@ async function imprimirTira(tira, o, avance){
   const okD = esperarOK(1500);
   await mandar(Uint8Array.of(0x10, 0xff, 0x10, 0, o.densidad));
   await okD;
-  if (RETROCESOS[o.retroceso]) await mandar(Uint8Array.from(RETROCESOS[o.retroceso]));
   let confirmo = true, hechas = 0;
   while (hechas < tira.length && !o.cancelado){
     const parte = tira.slice(hechas, hechas + BLOQUE), h = parte.length;
-    const b = new Uint8Array(8 + 48 * h);
-    b.set([0x1d, 0x76, 0x30, 0, 48, 0, h & 255, h >> 8]);
-    parte.forEach((f, i) => b.set(f, 8 + i * 48));
+    const by = parte[0].length, b = new Uint8Array(8 + by * h);
+    b.set([0x1d, 0x76, 0x30, 0, by, 0, h & 255, h >> 8]);
+    parte.forEach((f, i) => b.set(f, 8 + i * by));
     const ok = esperarOK(h * 60 + 30000);   // tope: lo que tarda en mandarse más lo que tarda en imprimir
     await mandar(b, f => avance((hechas + h * f) / tira.length));
     confirmo = await ok && confirmo;
@@ -154,7 +143,7 @@ async function imprimirTira(tira, o, avance){
 
 /* ================= Ventana de impresión ================= */
 const PREF = 'tagship-mini-impresion-v1';
-const pref = Object.assign({ densidad:1, margen:5, separacion:2, lineaCorte:false, recortar:false, rapido:false, retroceso:0 }, (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch(e){ return {}; } })());
+const pref = Object.assign({ densidad:1, margen:5, separacion:2, lineaCorte:false, rapido:false }, (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch(e){ return {}; } })());
 const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch(e){} };
 
 function dibujoActual(){ return ed.toPortrait(ed.toThermal(ed.renderLabelCanvas())); }
@@ -167,17 +156,15 @@ function tiraComoCanvas(tira){
 }
 function imprimir(){
   if (!ed.canvas().getObjects().length){ toast('El diseño está vacío: agregale algo antes de imprimir.'); return; }
-  const base = aRenglones(dibujoActual());
+  const filas = recortar(aRenglones(dibujoActual()));
   const m = $('#modal'), c = $('#modalCard');
   let copias = 1;
   const sinConexion = !hayBluetooth() && !hayCable();
-  const filas = () => pref.recortar ? sacarBlanco(base) : base;
-  const tira = () => armarTira(filas(), Object.assign({ copias }, pref));
+  const tira = () => armarTira(filas, Object.assign({ copias }, pref));
   c.innerHTML = `<h2>Imprimir</h2>
     <div class="lbl"><span>Copias</span></div>
     <div class="mn-copies"><button id="mnMenos" aria-label="Una menos">−</button><input class="field" id="mnCop" type="number" inputmode="numeric" min="1" max="100" value="1" aria-label="Cantidad de copias"><button id="mnMas" aria-label="Una más">+</button></div>
     <p class="mn-use" id="mnUso"></p>
-    <label class="check"><input type="checkbox" id="mnRec" ${pref.recortar ? 'checked' : ''}> Ahorrar rollo: no imprimir lo blanco de arriba y abajo</label>
     <label class="check"><input type="checkbox" id="mnCor" ${pref.lineaCorte ? 'checked' : ''}> Línea para cortar entre copias</label>
     <div class="lbl"><span>Intensidad</span></div>
     <div class="seg" id="mnDen"><button data-v="0">Suave</button><button data-v="1">Normal</button><button data-v="2">Fuerte</button></div>
@@ -197,7 +184,7 @@ function imprimir(){
   $('#mnMenos').onclick = () => ponerCopias(copias - 1, true); $('#mnMas').onclick = () => ponerCopias(copias + 1, true);
   $('#mnCop').oninput = e => ponerCopias(e.target.value); $('#mnCop').onchange = e => ponerCopias(e.target.value, true);
   const cambio = (id, k, f) => { $(id).oninput = e => { pref[k] = f(e.target); guardarPref(); pintar(); }; };
-  cambio('#mnRec', 'recortar', t => t.checked); cambio('#mnCor', 'lineaCorte', t => t.checked); cambio('#mnRap', 'rapido', t => t.checked);
+  cambio('#mnCor', 'lineaCorte', t => t.checked); cambio('#mnRap', 'rapido', t => t.checked);
   cambio('#mnMar', 'margen', t => +t.value); cambio('#mnSep', 'separacion', t => +t.value);
   c.querySelectorAll('#mnDen button').forEach(b => b.onclick = () => { pref.densidad = +b.dataset.v; guardarPref(); pintar(); });
   const cerrar = () => { m.hidden = true; };
@@ -228,31 +215,32 @@ async function conProgreso(tira, extra){
   if (luz) luz.release().catch(() => {});
 }
 
-/* ---- Prueba del margen de arriba (/mini?prueba=margen) ---- */
-// Un cuadro negro de 1 cm con el número en blanco, que arranca en el primer renglón
-function cuadroDePrueba(n){
-  const cv = document.createElement('canvas'); cv.width = PUNTOS; cv.height = 80;
-  const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, PUNTOS, 80);
-  x.fillStyle = '#fff'; x.font = '900 60px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, PUNTOS / 2, 42);
-  return aRenglones(cv);
+/* ---- Prueba del ancho (/mini?prueba=ancho) ---- */
+// Una regla en milímetros que arranca en el borde izquierdo del cabezal. Con 56 bytes por renglón se ve si la máquina imprime más de 48 mm
+function regla(bytes, titulo){
+  const an = bytes * 8, cv = document.createElement('canvas'); cv.width = an; cv.height = 96;
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, an, 96); x.fillStyle = '#000';
+  x.fillRect(0, 0, an, 10);
+  for (let mm = 0; mm <= bytes; mm++) x.fillRect(Math.min(mm * 8, an - 2), 10, 2, mm % 5 ? 12 : 24);
+  x.font = '700 20px Arial'; x.textBaseline = 'top';
+  for (let mm = 5; mm < bytes; mm += 5){ x.textAlign = 'center'; x.fillText(mm, mm * 8, 38); }
+  x.textAlign = 'left'; x.fillText(titulo, 4, 68);
+  const p = x.getImageData(0, 0, an, 96).data, filas = [];
+  for (let y = 0; y < 96; y++){ const f = new Uint8Array(bytes); for (let i = 0; i < an; i++) if (p[(y * an + i) * 4] < 128) f[i >> 3] |= 128 >> (i & 7); filas.push(f); }
+  return filas;
 }
-function pruebaMargen(){
+function pruebaAncho(){
   const m = $('#modal'), c = $('#modalCard');
-  c.innerHTML = `<h2>Prueba del margen de arriba</h2><p>Tocá del 1 al 5, en orden, y cortá el papel después de cada uno. El 1 es como sale ahora. Si alguno sale raro o no responde, apagá y prendé la Mini y seguí con el siguiente.</p>
-    <div class="row" id="mnPru">${[1, 2, 3, 4, 5].map(n => `<button class="btn ghost" data-n="${n}">${n}</button>`).join('')}</div>
-    <p style="margin-top:14px">¿Cuál dejó menos margen arriba y salió entero? Queda puesto en este aparato.</p>
-    <div class="seg" id="mnEli">${[1, 2, 3, 4, 5].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>
-    <div class="modal-actions"><button class="btn primary" id="mnNo">Listo</button></div>`;
+  c.innerHTML = `<h2>Prueba del ancho</h2><p>Imprimí las dos reglas y sacales una foto juntas, con los bordes del papel a la vista. Si la 2 sale rara o no responde, apagá y prendé la Mini.</p>
+    <div class="row"><button class="btn primary" data-b="48">Regla 1</button> <button class="btn primary" data-b="56">Regla 2</button></div>
+    <div class="modal-actions"><button class="btn ghost" id="mnNo">Cerrar</button></div>`;
   m.hidden = false; m.onclick = null;
-  const marcar = () => c.querySelectorAll('#mnEli button').forEach(b => b.classList.toggle('on', +b.dataset.n === (pref.retroceso || 1)));
-  c.querySelectorAll('#mnEli button').forEach(b => b.onclick = () => { pref.retroceso = +b.dataset.n === 1 ? 0 : +b.dataset.n; guardarPref(); marcar(); });
-  c.querySelectorAll('#mnPru button').forEach(b => b.onclick = async () => {
-    const n = +b.dataset.n;
-    if (await asegurarConexion()) await conProgreso(cuadroDePrueba(n), { retroceso:n, margen:5 });
-    pruebaMargen();
+  c.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => {
+    const n = +b.dataset.b;
+    if (await asegurarConexion()) await conProgreso(regla(n, n === 48 ? 'REGLA 1' : 'REGLA 2'), { margen:5 });
+    pruebaAncho();
   });
   $('#mnNo').onclick = () => { m.hidden = true; };
-  marcar();
 }
 
 /* ---- iPhone y navegadores sin Bluetooth ---- */
@@ -375,45 +363,139 @@ function nota(){
     await ed.start(clave(mm), { build:async () => objs });
   };
 }
-// Ventana para elegir el largo. Devuelve los mm o null
-function pedirLargo(titulo, texto, actual, boton, extra){
-  return new Promise(res => {
-    const m = $('#modal'), c = $('#modalCard');
-    c.innerHTML = `<h2>${titulo}</h2><p>${texto}</p>
-      <div class="ns-grid">${[20, 30, 40, 60, 80, 120].map(v => `<button class="ns-opt ${v === actual ? 'on' : ''}" data-mm="${v}"><b>${v / 10}</b><small>cm</small></button>`).join('')}</div>
-      <div class="lbl" style="margin-top:14px"><span>Otro largo, en milímetros</span></div><input class="field" id="mnLar" inputmode="numeric" value="${actual}" style="max-width:130px">
-      ${extra ? `<button class="btn ghost block" id="mnJusto" style="margin-top:12px">${extra}</button>` : ''}
-      <p class="err" id="mnErr" style="margin:8px 0 0" role="alert"></p>
-      <div class="modal-actions"><button class="btn ghost" id="mnNo">Cancelar</button><button class="btn primary" id="mnOk">${boton}</button></div>`;
-    m.hidden = false;
-    const fin = v => { m.hidden = true; res(v); };
-    c.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { $('#mnLar').value = b.dataset.mm; c.querySelectorAll('[data-mm]').forEach(x => x.classList.toggle('on', x === b)); });
-    if (extra) $('#mnJusto').onclick = () => fin('justo');
-    $('#mnNo').onclick = () => fin(null); m.onclick = e => { if (e.target === m) fin(null); };
-    $('#mnOk').onclick = () => { const v = parseInt($('#mnLar').value, 10); if (!(v >= LARGO_MIN && v <= LARGO_MAX)) $('#mnErr').textContent = `El largo va de ${LARGO_MIN} a ${LARGO_MAX} milímetros.`; else fin(v); };
+
+/* ================= Rollo continuo ================= */
+// El papel crece solo: siempre queda lugar libre después de lo último que se puso, y se imprime hasta la línea de corte.
+const LIBRE = 20 * MM, PAPEL_MIN = 40 * MM, AIRE = MM;
+let fijo = 0;   // corte puesto a mano, en unidades del lienzo desde el principio del papel (0 = automático)
+const acostado = () => ed.size().orient === 'h';
+const papelLargo = () => ed.size().mm * MM;
+function extension(){
+  const cajas = ed.canvas().getObjects().filter(o => o.visible !== false).map(o => o.getBoundingRect(true, true));
+  if (!cajas.length) return null;
+  const h = acostado();
+  return [Math.max(0, Math.min(...cajas.map(b => h ? b.left : b.top))), Math.max(...cajas.map(b => h ? b.left + b.width : b.top + b.height))];
+}
+// Lo que se va a imprimir: [principio, corte]
+function zona(){
+  const e = extension(), tope = papelLargo();
+  if (!e) return [0, fijo || tope];
+  return [Math.max(0, Math.min(e[0] - AIRE, tope - AIRE)), Math.min(tope, Math.max(e[1] + AIRE, fijo))];
+}
+function acomodar(){
+  if (!ed.canvas()) return;
+  const e = extension(), fin = Math.max(e ? e[1] : 0, fijo), hay = papelLargo();
+  if (e && fijo && fijo <= e[1] + AIRE) fijo = 0;
+  const ideal = Math.max(PAPEL_MIN, fin + LIBRE);
+  // se achica solo si sobra bastante, para que el papel no salte con cada cambio
+  if (hay < fin + LIBRE / 2 || hay > ideal + LIBRE){
+    const k = clave(ideal / MM);
+    if (k !== ed.size().key){ ed.papel(k); return; }
+  }
+  pintarCorte();
+}
+let turno = 0;
+function acomodarLuego(){
+  clearTimeout(turno);
+  turno = setTimeout(() => { if (ed.ocupado()) return; if (ed.canvas()._currentTransform){ acomodarLuego(); return; } acomodar(); }, 0);
+}
+function engancharLienzo(){
+  const cv = ed.canvas(); if (!cv || cv.__mnRollo) return; cv.__mnRollo = true;
+  ['object:added', 'object:removed', 'object:modified', 'text:changed'].forEach(ev => cv.on(ev, acomodarLuego));
+  ['object:moving', 'object:scaling', 'object:rotating'].forEach(ev => cv.on(ev, pintarCorte));
+}
+const enCm = u => coma(u / MM / 10) + ' cm';
+function pintarCorte(){
+  const cv = ed.canvas(); if (!cv) return;
+  engancharLienzo();
+  const w = $('#labelWrap'), h = acostado(), z = ed.zoom(), e = extension(), [a, b] = zona(), fin = papelLargo();
+  let t = $('#mnTag');
+  if (!t){
+    w.insertAdjacentHTML('beforeend', '<div class="mn-fuera" id="mnF1"></div><div class="mn-fuera fin" id="mnF2"></div><button class="mn-tag" id="mnTag" title="Arrastrá para dejar más papel al final"></button>');
+    t = $('#mnTag'); arrastrarCorte(t);
+  }
+  const lado = (el, x, l) => { el.hidden = !e && !fijo || l < 1; el.style.cssText = h ? `left:${x}px;width:${l}px;top:0;height:100%` : `top:${x}px;height:${l}px;left:0;width:100%`; };
+  lado($('#mnF1'), 0, a * z); lado($('#mnF2'), b * z, (fin - b) * z);
+  w.classList.toggle('mn-h', h);
+  t.hidden = !e && !fijo;
+  t.textContent = '✂ ' + enCm(b - a);
+  t.style.cssText = h ? `left:${b * z + 6}px;top:50%` : `top:${b * z + 6}px;left:50%`;
+  $('#docSize').textContent = e || fijo ? `Rollo continuo · ${enCm(b - a)}` : 'Rollo continuo';
+  const info = $('#mnInfoL'); if (info) info.textContent = textoLargo();
+}
+function arrastrarCorte(t){
+  t.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); t.setPointerCapture(ev.pointerId);
+    const h = acostado(), ini = h ? ev.clientX : ev.clientY, b0 = zona()[1], z = ed.zoom();
+    const mover = m => {
+      const e = extension(), v = Math.min(papelLargo(), b0 + ((h ? m.clientX : m.clientY) - ini) / z);
+      fijo = e && v <= e[1] + AIRE ? 0 : Math.max(LARGO_MIN * MM, Math.round(v / MM) * MM); pintarCorte();
+    };
+    const soltar = () => { t.removeEventListener('pointermove', mover); t.removeEventListener('pointerup', soltar); t.removeEventListener('pointercancel', soltar); acomodar(); ed.queueSnap(); };
+    t.addEventListener('pointermove', mover); t.addEventListener('pointerup', soltar); t.addEventListener('pointercancel', soltar);
   });
 }
-async function enBlanco(){
-  const mm = await pedirLargo('Sticker en blanco', 'El ancho es siempre 4,8 cm, lo que imprime la Mini. Elegí el largo.', 40, 'Empezar');
-  if (mm) await ed.start(clave(mm));
+const textoLargo = () => { const [a, b] = zona(); return !extension() && !fijo ? 'El papel crece solo a medida que diseñás.' : `Largo: ${enCm(b - a)} (${fijo ? 'puesto a mano' : 'automático'})`; };
+const infoLargo = () => `<p id="mnInfoL" style="margin:0 0 10px;font-weight:600">${textoLargo()}</p>`;
+// Lo nuevo va debajo de lo que ya hay
+function ubicar(o){
+  const s = ed.size(), e = extension(), h = acostado();
+  pos(o, s.W / 2, s.H / 2);
+  const b = o.getBoundingRect(true, true), l = h ? b.width : b.height;
+  const c = Math.min(LARGO_MAX * MM - l / 2, (e ? e[1] + 2 * MM : 2 * MM) + l / 2);
+  return h ? pos(o, c, s.H / 2) : pos(o, s.W / 2, c);
 }
-async function cambiarLargo(){
-  const s = ed.size();
-  let mm = await pedirLargo('Cambiar el largo', 'Lo que ya diseñaste queda igual: se agrega o se saca papel del final.', s.mm, 'Aplicar', 'Ajustar justo a lo que diseñé');
-  if (!mm) return;
-  const cv = ed.canvas(), acostado = s.orient === 'h';
+// Recuadro alrededor de todo lo diseñado
+function marco(grosor){
+  const cv = ed.canvas(), h = acostado(), borde = 3 * MM, s = ed.size(), an = (h ? s.H : s.W) - 2 * MM;
   cv.discardActiveObject();
-  if (mm === 'justo'){
-    const cajas = cv.getObjects().map(o => o.getBoundingRect(true, true));
-    if (!cajas.length){ toast('El diseño está vacío.'); return; }
-    const a = Math.min(...cajas.map(b => acostado ? b.left : b.top)), z = Math.max(...cajas.map(b => acostado ? b.left + b.width : b.top + b.height));
-    mm = Math.max(LARGO_MIN, Math.ceil((z - a) / MM) + 2);
-    const mover = (mm * MM - (z - a)) / 2 - a;
-    cv.getObjects().forEach(o => { o.set(acostado ? { left:o.left + mover } : { top:o.top + mover }); o.setCoords(); });
-  }
-  ed.setSize(clave(mm), s.orient);
-  cv.getObjects().forEach(ed.keepInside);
-  cv.requestRenderAll();
+  const e = extension() || [0, 30 * MM], mover = extension() ? MM + borde - e[0] : 0, l = e[1] - e[0] + 2 * borde;
+  cv.getObjects().forEach(o => { o.set(h ? 'left' : 'top', (h ? o.left : o.top) + mover); o.setCoords(); });
+  const r = R({ width:h ? l : an, height:h ? an : l, rx:6, ry:6, strokeWidth:grosor });
+  return h ? pos(r, MM + l / 2, s.H / 2) : pos(r, s.W / 2, MM + l / 2);
+}
+function girar(){ fijo = 0; ed.canvas().getObjects().forEach(ed.keepInside); acomodar(); }
+function zoomJusto(an, al){
+  const s = ed.size();
+  return Math.min(5, Math.max(Math.min(an / s.W, al / s.H), Math.min(1.2, (acostado() ? al / s.H : an / s.W))));
+}
+// Los renglones ya vienen cortados en la zona. Acá se saca el blanco que sobra arriba y, si el largo es automático, abajo
+function recortar(filas){
+  const negro = String(ed.canvas().backgroundColor).toLowerCase() !== String(PAPER).toLowerCase();
+  const tinta = f => f.some(x => x), i = filas.findIndex(tinta);
+  if (negro || i < 0) return filas;
+  let j = filas.length - 1; while (!tinta(filas[j])) j--;
+  return filas.slice(i, fijo ? filas.length : Math.min(filas.length, j + 9));   // deja 1 mm después de lo último
+}
+function definirLargo(){
+  const m = $('#modal'), c = $('#modalCard'), [a, b] = zona();
+  c.innerHTML = `<h2>Largo del sticker</h2><p>Se ajusta solo a lo que diseñás. Si querés más papel al final, poné el largo acá o arrastrá la etiqueta con la tijera.</p>
+    <div class="lbl"><span>Largo en milímetros</span></div><input class="field" id="mnLar" inputmode="numeric" value="${Math.round((b - a) / MM)}" style="max-width:130px">
+    <p class="err" id="mnErr" style="margin:8px 0 0" role="alert"></p>
+    <div class="modal-actions"><button class="btn ghost" id="mnAuto">Automático</button><button class="btn primary" id="mnOk">Aplicar</button></div>`;
+  m.hidden = false;
+  const fin = v => { m.hidden = true; fijo = v; acomodar(); ed.queueSnap(); ed.renderProps(); };
+  m.onclick = e => { if (e.target === m) m.hidden = true; };
+  $('#mnAuto').onclick = () => fin(0);
+  $('#mnOk').onclick = () => {
+    const v = parseInt($('#mnLar').value, 10), e = extension(), min = e ? Math.ceil((e[1] - a) / MM) : LARGO_MIN;
+    if (!(v >= min && v <= LARGO_MAX - 10)) $('#mnErr').textContent = v < min && e ? `Lo que diseñaste ocupa ${min} mm. Achicalo o acercá las cosas para que entre en menos.` : `El largo va de ${LARGO_MIN} a ${LARGO_MAX - 10} milímetros.`;
+    else fin(a + v * MM);
+  };
+}
+const enBlanco = () => ed.start(clave(40));
+function plantillasCajon(box){
+  if (box.dataset.size === 'mini') return;
+  box.dataset.size = 'mini'; box.style.gridTemplateColumns = '';
+  box.innerHTML = todas.map(({ t, mm }, i) => `<button data-i="${i}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="aspect-ratio:${ANCHO}/${mm}"><span class="thumb-loading"></span></button>`).join('');
+  box.querySelectorAll('[data-i]').forEach(async b => {
+    const x = todas[+b.dataset.i];
+    b.onclick = async () => {
+      if (ed.canvas().getObjects().length && !(await ask('¿Usar esta plantilla?', 'Reemplaza lo que ya diseñaste. Podés volver atrás con Deshacer.', 'Usar plantilla'))) return;
+      await ed.applyTemplate(x.t, true);
+    };
+    b.innerHTML = `<img src="${await ed.templateThumb(x.t, x.k)}" alt="">`;
+  });
 }
 
 /* ================= Dibujar a mano ================= */
@@ -441,7 +523,7 @@ function dibujar(){
 /* ================= Pantalla de inicio ================= */
 const svg = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
 const ACCIONES = [
-  ['Sticker en blanco', 'Del largo que quieras', '<path d="M12 5v14M5 12h14"/>', enBlanco],
+  ['Sticker en blanco', 'El papel crece mientras diseñás', '<path d="M12 5v14M5 12h14"/>', enBlanco],
   ['Foto o imagen', 'Tu logo, un dibujo o una foto', '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', foto],
   ['Nota o lista', 'Escribís y se arma solo', '<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M12 6.5h8M12 13.5h8M4 20h16"/>', nota],
   ['Cartel largo', 'Texto grande a lo largo del rollo', '<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h12"/>', () => ed.start(clave(150), cartel)],
@@ -466,8 +548,9 @@ $('#rail').insertBefore(rb, document.querySelector('#rail [data-tool="layers"]')
 $('#btnInsertPdf').hidden = true;
 (async () => { for (let i = 0; i < todas.length; i++){ try { const u = await ed.templateThumb(todas[i].t, todas[i].k); tpl.querySelector(`[data-i="${i}"] span`).innerHTML = `<img src="${u}" alt="">`; } catch(e){ console.error(e); } } })();
 // Le pide al navegador que no borre los diseños guardados cuando le falta espacio
-if (new URLSearchParams(location.search).get('prueba') === 'margen') pruebaMargen();
+if (new URLSearchParams(location.search).get('prueba') === 'ancho') pruebaAncho();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-return { print:imprimir, resize:cambiarLargo, stopDrawing:dejarDeDibujar };
+return { print:imprimir, resize:definirLargo, stopDrawing:dejarDeDibujar, acomodar, pintarCorte, ubicar, marco, girar, zona, infoLargo, zoom:zoomJusto, plantillas:plantillasCajon,
+  corte:v => { if (v !== undefined) fijo = v; return fijo; } };
 };
