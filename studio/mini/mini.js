@@ -525,7 +525,14 @@ $('#btnQueue').innerHTML = $('#btnPrint').innerHTML;
 const rb = document.createElement('button'); rb.id = 'mnDrawBtn'; rb.innerHTML = svg(ACCIONES[5][2]) + 'Dibujar'; rb.onclick = dibujar;
 $('#rail').insertBefore(rb, document.querySelector('#rail [data-tool="layers"]'));
 $('#btnInsertPdf').hidden = true;
-(async () => { for (let i = 0; i < todas.length; i++){ try { const u = await ed.templateThumb(todas[i].t, todas[i].k); tpl.querySelector(`[data-i="${i}"] span`).innerHTML = `<img src="${u}" alt="">`; } catch(e){ console.error(e); } } })();
+// Las miniaturas se dibujan recién cuando están por verse: en celus viejos, dibujarlas todas al abrir traba la página
+let cola = Promise.resolve();
+const alVerse = new IntersectionObserver(l => l.filter(e => e.isIntersecting).forEach(({ target:b }) => {
+  alVerse.unobserve(b);
+  const x = todas[+b.dataset.i];
+  cola = cola.then(async () => { b.firstElementChild.innerHTML = `<img src="${await ed.templateThumb(x.t, x.k)}" alt="">`; }).catch(e => console.error(e));
+}), { rootMargin:'300px' });
+tpl.querySelectorAll('[data-i]').forEach(b => alVerse.observe(b));
 // Le pide al navegador que no borre los diseños guardados cuando le falta espacio
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
