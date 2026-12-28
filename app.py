@@ -91,6 +91,35 @@ def disenos():
     return resp
 
 
+# Mini Studio: el mismo editor, para la TagShip Mini. Página aparte y sin cuenta.
+MINI_DIR = os.path.join(STUDIO_DIR, "mini")
+MINI_CAMBIOS = (
+    ('<html lang="es">', '<html lang="es" class="mini">'),
+    ("<title>TagStudio</title>", '<title>Mini Studio</title><meta name="robots" content="noindex">'
+                                 '<link rel="stylesheet" href="/mini/mini.css">'),
+    ('href="/manifest.webmanifest"', 'href="/mini/manifest.webmanifest"'),
+    ('name="apple-mobile-web-app-title" content="TagStudio"', 'name="apple-mobile-web-app-title" content="Mini Studio"'),
+)
+
+
+@app.route("/mini")
+def mini():
+    with open(os.path.join(STUDIO_DIR, "index.html"), encoding="utf-8") as f:
+        html = f.read()
+    for viejo, nuevo in MINI_CAMBIOS:
+        html = html.replace(viejo, nuevo, 1)
+    return html, 200, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"}
+
+
+@app.route("/mini/<path:nombre>")
+def mini_archivos(nombre):
+    resp = send_from_directory(MINI_DIR, nombre)
+    if nombre.endswith(".webmanifest"):
+        resp.headers["Content-Type"] = "application/manifest+json"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.route("/tips")
 def tips():
     # Tag Tips: preguntas frecuentes (las respuestas se ven con la cuenta activada)
