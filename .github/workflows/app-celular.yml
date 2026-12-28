@@ -1,7 +1,7 @@
 name: TagStudio para Android
 on:
   push:
-    paths: ["app-celular/**", "studio/index.html", "studio/mini/**", ".github/workflows/app-celular.yml"]
+    paths: ["app-celular/**", "!app-celular/ios/**", "!app-celular/probar-iphone.sh", "studio/index.html", "studio/mini/**", ".github/workflows/app-celular.yml"]
   workflow_dispatch: {}
 permissions:
   contents: read

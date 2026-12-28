@@ -1,0 +1,27 @@
+name: TagStudio para iPhone
+on:
+  push:
+    paths: ["app-celular/**", "!app-celular/android/**", "!app-celular/probar.sh", "studio/index.html", "studio/mini/**", ".github/workflows/app-iphone.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: app-iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app-celular/package-lock.json }
+      - run: npm ci
+        working-directory: app-celular
+      - run: npm run armar && npx cap sync ios
+        working-directory: app-celular
+      - run: >
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+        working-directory: app-celular/ios/App
+      - run: ./app-celular/probar-iphone.sh app-celular/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
