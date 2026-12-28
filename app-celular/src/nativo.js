@@ -1,9 +1,10 @@
 /* Lo que la app le agrega a las páginas: Bluetooth propio, guardar o compartir archivos, botón Atrás y teclado.
    Se carga antes que el editor. */
+import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { BleClient } from '@capacitor-community/bluetooth-le';
+import { BleClient, ConnectionPriority } from '@capacitor-community/bluetooth-le';
 
 const $ = s => document.querySelector(s);
 const visible = s => { const e = $(s); return !!e && !e.hidden; };
@@ -28,12 +29,13 @@ window.TagStudioApp = {
 let iniciado = null;
 const iniciar = () => iniciado || (iniciado = BleClient.initialize({ androidNeverForLocation:true }).catch(e => { iniciado = null; throw e; }));
 class Caracteristica extends EventTarget {
-  constructor(id, servicio, uuid){ super(); Object.assign(this, { id, servicio, uuid }); }
+  constructor(id, servicio, uuid, tope){ super(); Object.assign(this, { id, servicio, uuid, tope }); }
   startNotifications(){
     return BleClient.startNotifications(this.id, this.servicio, this.uuid, v => {
       this.value = v; this.dispatchEvent(new Event('characteristicvaluechanged'));
     });
   }
+  writeValueWithoutResponse(b){ return BleClient.writeWithoutResponse(this.id, this.servicio, this.uuid, new DataView(b.buffer, b.byteOffset, b.byteLength)); }
   writeValueWithResponse(b){ return BleClient.write(this.id, this.servicio, this.uuid, new DataView(b.buffer, b.byteOffset, b.byteLength)); }
 }
 class Impresora extends EventTarget {
@@ -43,7 +45,10 @@ class Impresora extends EventTarget {
       // si quedó una conexión vieja a medias, la nueva falla
       await BleClient.disconnect(this.id).catch(() => {});
       await BleClient.connect(this.id, () => this.dispatchEvent(new Event('gattserverdisconnected')));
-      return { getPrimaryService:async s => ({ getCharacteristic:async c => new Caracteristica(this.id, s, c) }) };
+      // tope: cuántos bytes entran por envío. La prioridad alta (solo Android) evita que los datos lleguen de a poco
+      const tope = await BleClient.getMtu(this.id).then(m => m - 3).catch(() => 0);
+      if (Capacitor.getPlatform() === 'android') await BleClient.requestConnectionPriority(this.id, ConnectionPriority.CONNECTION_PRIORITY_HIGH).catch(() => {});
+      return { getPrimaryService:async s => ({ getCharacteristic:async c => new Caracteristica(this.id, s, c, tope) }) };
     } };
   }
 }
