@@ -12,7 +12,18 @@ const coma = n => String(Math.round(n * 10) / 10).replace('.', ',');
 
 /* ================= La impresora ================= */
 // Comandos de la LuckJingle S1. El avance final (1B 4A) lo decide quien imprime: por eso acá el margen es corto.
-const mini = { enviar:null, ok:null, dispositivo:null };
+const MARGEN = 5;   // mm: lo mínimo para que lo impreso salga entero y se pueda cortar
+const mini = { enviar:null, ok:null, dispositivo:null, enviarRapido:null, paquete:128, permisos:0, conPermiso:null };
+// Por ff03 la Mini avisa cuántos paquetes más puede recibir (01 n) y de qué tamaño (02 bajo alto).
+// Siguiendo esos avisos se le puede mandar todo seguido: si los datos le llegan de a poco, frena y arranca a cada rato.
+const estado = b => {
+  if (b[0] === 1){ mini.permisos += b[1]; if (mini.conPermiso) mini.conPermiso(true); }
+  else if (b[0] === 2) mini.paquete = Math.min(mini.paquete, b[1] | b[2] << 8) || 20;
+};
+const esperarPermiso = () => mini.permisos > 0 ? Promise.resolve(true) : new Promise(res => {
+  const listo = v => { clearTimeout(t); mini.conPermiso = null; res(v); }, t = setTimeout(() => listo(false), 3000);
+  mini.conPermiso = listo;
+});
 const avisarConexion = () => {
   const b = $('#mnConn'); if (!b) return;
   b.classList.toggle('on', !!mini.enviar);
@@ -27,13 +38,21 @@ const esperarOK = ms => new Promise(res => {
 const uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
 // Bluefy a veces tira un número o un texto en vez de un Error
 const textoError = e => e && e.message ? (e.name ? e.name + ': ' : '') + e.message : typeof e === 'object' ? JSON.stringify(e) : String(e);
-const perdida = () => { mini.enviar = null; avisarConexion(); };
+const perdida = () => { mini.enviar = mini.enviarRapido = null; if (mini.conPermiso) mini.conPermiso(false); avisarConexion(); };
 
 async function engancharBluetooth(d){
   const srv = await d.gatt.connect(), s = await srv.getPrimaryService(uuid('ff00'));
   const avisos = await s.getCharacteristic(uuid('ff01')), w = await s.getCharacteristic(uuid('ff02'));
   await avisos.startNotifications();
   avisos.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; recibido(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+  mini.permisos = 0; mini.enviarRapido = null;
+  mini.paquete = w.tope || 128;   // en el navegador no se sabe cuánto entra por envío: 128 entra siempre
+  if (w.writeValueWithoutResponse) try {
+    const e = await s.getCharacteristic(uuid('ff03'));
+    e.addEventListener('characteristicvaluechanged', ev => { const v = ev.target.value; estado(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+    await e.startNotifications();
+    mini.enviarRapido = b => w.writeValueWithoutResponse(b);
+  } catch(e){ console.warn('sin avisos de estado', e); }
   mini.enviar = b => w.writeValueWithResponse ? w.writeValueWithResponse(b) : w.writeValue(b);
   mini.dispositivo = d;
   avisarConexion();
@@ -100,10 +119,13 @@ function armarTira(filas, o){
 /* ---- Mandar a la impresora ---- */
 const BLOQUE = 1000;   // renglones por bloque: se puede cancelar entre uno y otro
 async function imprimirTira(tira, o, avance){
-  const pausa = o.rapido ? 8 : 35;
-  const mandar = async (b, av) => { for (let i = 0; i < b.length; i += 128){
+  const mandar = async (b, av) => { for (let i = 0; i < b.length;){
+    const rapido = mini.enviarRapido && await esperarPermiso(), n = rapido ? mini.paquete : 128;
     if (!mini.enviar) throw new Error('desconectada');
-    await mini.enviar(b.slice(i, i + 128)); await sleep(pausa); if (av) av(Math.min(b.length, i + 128) / b.length); } };
+    const parte = b.slice(i, i + n);
+    if (rapido){ mini.permisos--; await mini.enviarRapido(parte); }
+    else { mini.enviarRapido = null; await mini.enviar(parte); await sleep(35); }
+    i += parte.length; if (av) av(i / b.length); } };
   await mandar(new Uint8Array(12));
   await mandar(Uint8Array.of(0x10, 0xff, 0xf1, 3));
   const okD = esperarOK(1500);
@@ -120,7 +142,7 @@ async function imprimirTira(tira, o, avance){
     confirmo = await ok && confirmo;
     hechas += h;
   }
-  await mandar(Uint8Array.of(0x1b, 0x4a, Math.round(o.margen * 8)));
+  await mandar(Uint8Array.of(0x1b, 0x4a, MARGEN * 8));
   await mandar(Uint8Array.of(0x10, 0xff, 0xf1, 0x45));
   await sleep(1200);
   return confirmo;
@@ -128,7 +150,7 @@ async function imprimirTira(tira, o, avance){
 
 /* ================= Ventana de impresión ================= */
 const PREF = 'tagship-mini-impresion-v1';
-const pref = Object.assign({ densidad:1, margen:5, separacion:2, lineaCorte:false, rapido:false }, (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch(e){ return {}; } })());
+const pref = Object.assign({ densidad:1, separacion:2, lineaCorte:false }, (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch(e){ return {}; } })());
 const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch(e){} };
 
 function dibujoActual(){ return ed.toPortrait(ed.toThermal(ed.renderLabelCanvas())); }
@@ -154,23 +176,21 @@ function imprimir(){
     <div class="lbl"><span>Intensidad</span></div>
     <div class="seg" id="mnDen"><button data-v="0">Suave</button><button data-v="1">Normal</button><button data-v="2">Fuerte</button></div>
     <details class="mn-more"><summary>Más opciones</summary>
-      <div class="lbl"><span>Margen al final, para cortar</span><span id="mnMarV"></span></div><input type="range" id="mnMar" min="2" max="15" step="1" value="${pref.margen}" aria-label="Margen al final en milímetros">
-      <div class="lbl"><span>Separación entre copias</span><span id="mnSepV"></span></div><input type="range" id="mnSep" min="0" max="10" step="1" value="${pref.separacion}" aria-label="Separación entre copias en milímetros">
-      <label class="check"><input type="checkbox" id="mnRap" ${pref.rapido ? 'checked' : ''}> Mandar más rápido (si sale cortado, destildalo)</label></details>
+      <div class="lbl"><span>Separación entre copias</span><span id="mnSepV"></span></div><input type="range" id="mnSep" min="0" max="10" step="1" value="${pref.separacion}" aria-label="Separación entre copias en milímetros"></details>
     <div class="modal-actions"><button class="btn ghost" id="mnNo">Cancelar</button><button class="btn primary" id="mnGo">Imprimir</button></div>`;
   m.hidden = false;
   const pintar = () => {
-    const mm = tira().length / 8 + pref.margen;
+    const mm = tira().length / 8 + MARGEN;
     $('#mnUso').textContent = `Usa ${coma(mm / 10)} cm de rollo. Con un rollo de 3 metros entran unas ${Math.max(1, Math.floor(ROLLO_MM / mm)) * copias} iguales.`;
-    $('#mnMarV').textContent = pref.margen + ' mm'; $('#mnSepV').textContent = pref.separacion + ' mm';
+    $('#mnSepV').textContent = pref.separacion + ' mm';
     c.querySelectorAll('#mnDen button').forEach(b => b.classList.toggle('on', +b.dataset.v === pref.densidad));
   };
   const ponerCopias = (n, escribir) => { copias = Math.max(1, Math.min(100, parseInt(n, 10) || 1)); if (escribir) $('#mnCop').value = copias; pintar(); };
   $('#mnMenos').onclick = () => ponerCopias(copias - 1, true); $('#mnMas').onclick = () => ponerCopias(copias + 1, true);
   $('#mnCop').oninput = e => ponerCopias(e.target.value); $('#mnCop').onchange = e => ponerCopias(e.target.value, true);
   const cambio = (id, k, f) => { $(id).oninput = e => { pref[k] = f(e.target); guardarPref(); pintar(); }; };
-  cambio('#mnCor', 'lineaCorte', t => t.checked); cambio('#mnRap', 'rapido', t => t.checked);
-  cambio('#mnMar', 'margen', t => +t.value); cambio('#mnSep', 'separacion', t => +t.value);
+  cambio('#mnCor', 'lineaCorte', t => t.checked);
+  cambio('#mnSep', 'separacion', t => +t.value);
   c.querySelectorAll('#mnDen button').forEach(b => b.onclick = () => { pref.densidad = +b.dataset.v; guardarPref(); pintar(); });
   const cerrar = () => { m.hidden = true; };
   $('#mnNo').onclick = cerrar; m.onclick = e => { if (e.target === m) cerrar(); };
