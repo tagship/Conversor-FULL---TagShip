@@ -3253,6 +3253,7 @@ function exportDialog(mode){
     : sep ? 'Se descarga la fila de 103 × 25 mm con tus dos etiquetas, lista para el rollo doble banda.'
     : s.dual ? `Se arma un archivo de ${sizeTxt} con ${lanesN === 3 ? 'tres' : 'dos'} etiquetas por fila.`
     : s.cut ? 'Se descarga en 100 × 190 mm, con el talón de 40 mm arriba.'
+    : MINI ? 'Se descarga hasta la línea de corte. Para imprimir en la Mini, usá el botón Imprimir.'
     : `Se descarga en ${dimsTxt(s)} mm. Abrila e imprimila en tu TagShip como cualquier etiqueta.`;
   const inst = printing && !direct && !IS_PHONE && INSTALADORES[sizeKey] && !isInstalled() ? INSTALADORES[sizeKey] : null;
   const instHTML = inst ? `<div class="inst-tip" id="instTip"><span class="new-pill">NUEVO</span><div><b>¿Ya instalaste las etiquetas de TagShip en tu ${IS_MAC ? 'Mac' : 'PC'}?</b>
