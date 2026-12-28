@@ -92,14 +92,13 @@ def disenos():
     return resp
 
 
-# Mini Studio: el mismo editor, para la TagShip Mini. Página aparte y sin cuenta.
+# TagStudio para la TagShip Mini: el mismo editor, en /mini y sin cuenta.
 MINI_DIR = os.path.join(STUDIO_DIR, "mini")
 MINI_CAMBIOS = (
     ('<html lang="es">', '<html lang="es" class="mini">'),
-    ("<title>TagStudio</title>", '<title>Mini Studio</title><meta name="robots" content="noindex">'
-                                 '<link rel="stylesheet" href="/mini/mini.css">'),
+    ("<title>TagStudio</title>", '<title>TagStudio para TagShip Mini</title><link rel="stylesheet" href="/mini/mini.css">'
+                                 '<link rel="preload" as="script" href="/mini/mini.js">'),
     ('href="/manifest.webmanifest"', 'href="/mini/manifest.webmanifest"'),
-    ('name="apple-mobile-web-app-title" content="TagStudio"', 'name="apple-mobile-web-app-title" content="Mini Studio"'),
 )
 
 

@@ -1,6 +1,6 @@
 {
-  "name": "Mini Studio",
-  "short_name": "Mini Studio",
+  "name": "TagStudio para TagShip Mini",
+  "short_name": "TagStudio",
   "description": "Diseñá e imprimí stickers con tu TagShip Mini.",
   "id": "/mini",
   "start_url": "/mini",
