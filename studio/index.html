@@ -3685,7 +3685,7 @@ async function goHome(force){
   return true;
 }
 $('#btnHome').onclick = () => goHome();
-$$('.ts-word[href="#"]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!$('#editor').hidden && !(await goHome())) return; goSection('start'); });
+$$('.ts-word[href="#"]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!$('#editor').hidden && !(await goHome())) return; goSection(MINI || APP ? 'home' : 'start'); });
 $('#tplBack').onclick = () => show('home');
 $$('[data-size]').forEach(b => b.onclick = () => { sizeKey = b.dataset.size; orient = 'v'; sepMode = false; show('tpl'); buildTemplateScreen(); });
 try { if (localStorage.getItem('tagstudio-visto-instalar') === '1'){ const n = $('#stNewInst'); if (n) n.remove(); } } catch(e){}

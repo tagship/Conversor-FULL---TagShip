@@ -1,7 +1,6 @@
 /* Lo que cambia adentro de la app del celular. Queda solo diseñar: Etiquetas Full y Recortar PDF siguen en la web,
    para clientes con número de compra */
-.app .imp-sw, .app #mAcct, .app #acct, .app .st-inbox, .app .st-menu, .app .st-sep, .app .tutorial, .app #exAlt, .app #exSend, .app #btnInsertPdf, .app #btnEditPdf{ display:none !important; }
-.app-cambiar{ display:inline-flex; border:none; background:none; color:var(--blue); font-weight:600; font-size:14px; padding:6px 0; margin:0 0 10px; }
+.app #mAcct, .app #acct, .app .st-inbox, .app .st-menu, .app .st-sep, .app .tutorial, .app #exAlt, .app #exSend, .app #btnInsertPdf, .app #btnEditPdf{ display:none !important; }
 @media (max-width:860px){
   .teclado .rail{ display:none; }
   .teclado .drawer, .teclado .props{ bottom:var(--tapado, 0px); max-height:min(70vh, calc(var(--alto, 100vh) - 12px)); transition:none; }

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TagStudio</title>
 <script>
-// La próxima vez entra directo a la impresora que eligió. "Cambiar de impresora" vuelve acá con ?elegir
-try { var i = localStorage.getItem('app-impresora'); if (!/elegir/.test(location.search) && /^(tagship|mini)$/.test(i)) location.replace('/' + i + '.html'); } catch(e){}
+// La próxima vez entra directo a la impresora que eligió. Se cambia con el selector de arriba (nativo.js)
+try { var i = localStorage.getItem('app-impresora'); if (/^(tagship|mini)$/.test(i)) location.replace('/' + i + '.html'); } catch(e){}
 try { var t = localStorage.getItem('tagship-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch(e){}
 </script>
 <link rel="stylesheet" href="/letras/letras.css">
