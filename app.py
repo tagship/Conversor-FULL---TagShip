@@ -30,6 +30,10 @@ app.register_blueprint(cuentas_bp)
 from agente import bp as agente_bp
 app.register_blueprint(agente_bp)
 
+# Mails de las cuentas: confirmar el mail y elegir contraseña
+from correos import bp as correos_bp
+app.register_blueprint(correos_bp)
+
 # Editar PDF (convierte una página en elementos editables)
 from editarpdf import bp as editarpdf_bp
 app.register_blueprint(editarpdf_bp)
