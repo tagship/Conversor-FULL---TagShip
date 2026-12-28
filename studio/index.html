@@ -705,6 +705,20 @@ html:not(.mini) .imp-i b, .mini .imp-m b{ color:var(--blue); }
 .acct-anon{ display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--blue); color:#fff; }
 .acct-anon svg, .m-acct .acct-anon svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
 .m-acct .acct-anon{ width:100%; height:100%; }
+/* Entrar o crear cuenta */
+.home-acct:not([hidden]){ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:12px 16px; margin:18px 0; font-size:14px; }
+.home-acct .btn{ width:auto; padding:9px 16px; }
+.login label{ display:block; font-size:13px; font-weight:600; margin:0 0 12px; }
+.login .field{ display:block; width:100%; margin-top:5px; font-size:16px; }
+.login-o{ display:flex; align-items:center; gap:10px; margin:14px 0; color:var(--muted); font-size:12.5px; }
+.login-o::before, .login-o::after{ content:""; flex:1; height:1px; background:var(--line); }
+.login .lock-err:empty{ display:none; }
+.login-pie{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 14px; margin-top:16px; }
+.login-pie .borrar{ color:var(--muted); font-size:13px; }
+.login-legal{ font-size:12px !important; margin:12px 0 0 !important; }
+.login-aviso{ border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:0 0 16px; font-size:14px; }
+.login-aviso p{ margin:4px 0 8px !important; font-size:13px !important; }
+.login-aviso div{ display:flex; flex-wrap:wrap; gap:6px 16px; }
 .acct-out{ padding:6px 10px; font-size:12.5px; border-color:var(--line); }
 .st-foot{ margin-top:0; display:flex; align-items:center; gap:10px; font-size:12.5px; line-height:1.35; color:var(--muted); padding:10px 10px; border-radius:10px; text-decoration:none; }
 .st-foot:hover{ background:var(--line-soft); }
@@ -1002,6 +1016,7 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
         <div class="my-head"><h2>Mis diseños</h2><p id="myWhere">Se guardan en este navegador.</p></div>
         <div class="my-grid" id="myGrid"></div>
       </section>
+      <div class="home-acct" id="homeAcct" hidden></div>
       <section class="st-sec">
         <h2>Nuevo diseño</h2>
         <div class="size-grid">
@@ -3479,7 +3494,7 @@ async function renderMyDesigns(){
   try { list = await store.all(); } catch(e){ sec.hidden = true; return; }
   sec.hidden = !list.length;
   const w = $('#myWhere');
-  if (w) w.textContent = fbUser ? (acctHidden() ? 'Guardados en tu cuenta: los ves en todos tus dispositivos.' : `Guardados en tu cuenta (${mailTxt('Google')}): los ves en todos tus dispositivos.`) : APP ? 'Se guardan en este celular.' : MINI ? 'Se guardan en este aparato, en este navegador.' : 'Se guardan en este navegador. Iniciá sesión con Google para tenerlos en todos tus dispositivos.';
+  if (w) w.textContent = fbUser ? (acctHidden() ? 'Guardados en tu cuenta: los ves en todos tus dispositivos.' : `Guardados en tu cuenta (${mailTxt('la tuya')}): los ves en todos tus dispositivos.`) : APP ? 'Se guardan en este celular.' : MINI ? 'Se guardan en este aparato, en este navegador.' : 'Se guardan en este navegador. Iniciá sesión con Google para tenerlos en todos tus dispositivos.';
   grid.innerHTML = list.map(d => `<div class="my-card" data-id="${d.id}">
       <button class="my-open" data-act="open" aria-label="Abrir ${esc(d.name)}"><img src="${d.thumb}" alt=""></button>
       <div><div class="my-name">${esc(d.name)}</div><div class="my-meta">${esc(sizeLabel(d.size))} · ${fmtDate(d.updated)}</div></div>
@@ -4022,18 +4037,7 @@ Object.entries(TS_VIDEOS).forEach(([id, vid]) => { if (vid) setupVideo(id, vid);
   box.innerHTML = `<div class="tsv-poster ts-soon">${pr ? `<img src="${pr.getAttribute('src')}" alt="">` : ''}<span class="tsv-big">${VP.play}</span></div>`;
 })();
 document.querySelector('[data-go-start]').onclick = () => goSection('start');
-$('#mAcct').onclick = () => {
-  if (!fbUser) return;
-  const m = $('#modal'), c = $('#modalCard'), nm = fbUser.displayName || 'Mi cuenta';
-  c.innerHTML = `<h2>Mi cuenta</h2><p style="margin:0 0 4px;font-weight:700;color:var(--ink)">${esc(acctHidden() ? 'Sesión iniciada' : nm)}</p><p style="margin:0 0 16px">${esc(mailTxt())}</p>
-    <div class="modal-actions"><button class="btn ghost" data-eye>${acctHidden() ? 'Mostrar mis datos' : 'Ocultar mis datos'}</button><button class="btn ghost" data-x>Cerrar</button><button class="btn danger" data-out>Cerrar sesión</button></div>`;
-  m.hidden = false;
-  const close = () => { m.hidden = true; };
-  c.querySelector('[data-x]').onclick = close;
-  c.querySelector('[data-out]').onclick = () => { close(); signOutGoogle(); };
-  c.querySelector('[data-eye]').onclick = () => { toggleAcctHidden(); close(); $('#mAcct').click(); };
-  m.onclick = e => { if (e.target === m) close(); };
-};
+$('#mAcct').onclick = () => abrirCuenta();
 $('#extCopy').onclick = async () => {
   try { await navigator.clipboard.writeText('chrome://extensions/'); toast('Copiado: pegalo en la barra de direcciones de Chrome'); }
   catch(e){ toast('Copiá: chrome://extensions/'); }
@@ -4414,7 +4418,7 @@ paintThemeButtons();
   else show('start');
 }
 
-/* ================= Cuentas con Google (Firebase) ================= */
+/* ================= Cuentas de TagStudio (Firebase): mail y contraseña, o Google en la web ================= */
 const FB_CONFIG = {
   apiKey: "AIzaSyAd_u7A_VyXBOBUhW5PbHRAFPdIrWAsWAw",
   authDomain: "tagshipstudio.firebaseapp.com",
@@ -4423,9 +4427,11 @@ const FB_CONFIG = {
   messagingSenderId: "363270381595",
   appId: "1:363270381595:web:d32474e6162937390a58be"
 };
+const CUENTAS = HAS_SERVER || !!APP;   // la vista previa no tiene cuentas
+const API = APP ? 'https://studio.tagship.ar' : '';
 const FB_V = 'https://cdn.jsdelivr.net/npm/firebase@10.14.1/';
 const CLOUD_LIMIT = 950000;   // Firestore admite hasta ~1 MB por diseño
-let fbAuth = null, fbDb = null, fbUser = null, cloudState = 'off';
+let fbAuth = null, fbDb = null, fbUser = null, fbOffline = false, cloudState = 'off';
 const G_ICON = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 
 const cloudCol = () => fbDb.collection('users').doc(fbUser.uid).collection('designs');
@@ -4441,15 +4447,22 @@ function slimDesign(rec){
     return Object.assign({}, rec, { data:JSON.stringify(d) });
   } catch(e){ return rec; }
 }
+// Sin internet Firestore guarda en el aparato y lo sube solo cuando vuelve, pero la promesa recién termina ahí: no se la espera
+const subir = p => {
+  p.catch(() => {});
+  return Promise.race([p, new Promise((res, rej) => setTimeout(() => fbOffline ? res() : rej(new Error('sin conexión')), navigator.onLine ? 12000 : 300))]);
+};
+// TagShip I y Mini comparten la cuenta, pero cada editor muestra solo sus diseños
 const cloud = {
-  async all(){ const s = await cloudCol().orderBy('updated', 'desc').get(); return s.docs.map(x => x.data()); },
+  async all(){ const s = await cloudCol().orderBy('updated', 'desc').get(); return s.docs.map(x => x.data()).filter(d => !!d.mini === MINI); },
   async get(id){ const x = await cloudCol().doc(id).get(); return x.exists ? x.data() : undefined; },
   async put(rec){
     const r = slimDesign(rec);
+    if (MINI) r.mini = true;
     if (JSON.stringify(r).length > CLOUD_LIMIT){ const e = new Error('big'); e.code = 'too-big'; throw e; }
-    await cloudCol().doc(r.id).set(r);
+    await subir(cloudCol().doc(r.id).set(r));
   },
-  async del(id){ await cloudCol().doc(id).delete(); }
+  async del(id){ await subir(cloudCol().doc(id).delete()); }
 };
 // Ojito: oculta la foto y el mail (por ejemplo para grabar la pantalla)
 const acctHidden = () => document.documentElement.classList.contains('hide-acct');
@@ -4468,18 +4481,23 @@ function toggleAcctHidden(){
 }
 function renderAccount(){
   const box = $('#acct'); if (!box) return;
+  const ha = $('#homeAcct');   // la Mini y la app no tienen el menú donde va la cuenta
+  ha.hidden = !(MINI || APP) || cloudState !== 'ready';
+  ha.innerHTML = fbUser ? `<span>${esc(mailTxt('Sesión iniciada'))}${mailPendiente() ? ' · falta confirmar el mail' : ''}</span><button class="link-btn" type="button">Mi cuenta</button>`
+    : '<span>Guardá tus diseños en tu cuenta y abrilos en otro celu o compu.</span><button class="btn gbtn" type="button">Entrar o crear cuenta</button>';
+  ha.querySelector('button').onclick = () => fbUser ? abrirCuenta() : openLogin();
   document.documentElement.classList.toggle('signed-in', !!fbUser);
   const mA = $('#mAcct');
   if (mA){
     mA.hidden = !fbUser;
     if (fbUser){
-      const nm = fbUser.displayName || 'Mi cuenta';
+      const nm = fbUser.displayName || fbUser.email || 'Mi cuenta';
       mA.innerHTML = acctHidden() ? ANON_SVG : fbUser.photoURL ? `<img src="${esc(fbUser.photoURL)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(nm.charAt(0).toUpperCase())}</span>`;
       mA.title = acctHidden() ? 'Mi cuenta' : (fbUser.email || nm);
     }
   }
-  if (!HAS_SERVER){
-    box.innerHTML = '<p class="acct-note">Iniciar sesión con Google funciona en tagstudio.onrender.com.</p>';
+  if (!CUENTAS){
+    box.innerHTML = '<p class="acct-note">Las cuentas funcionan en studio.tagship.ar.</p>';
     return;
   }
   if (cloudState === 'error'){
@@ -4489,12 +4507,13 @@ function renderAccount(){
   if (fbUser){
     const hid = acctHidden();
     const name = hid ? 'Mi cuenta' : (fbUser.displayName || 'Mi cuenta'), mail = hid ? 'Sesión iniciada' : (fbUser.email || '');
-    const pic = hid ? ANON_SVG : fbUser.photoURL ? `<img src="${esc(fbUser.photoURL)}" alt="" referrerpolicy="no-referrer">` : `<span class="acct-ini">${esc(name.charAt(0).toUpperCase())}</span>`;
+    const pic = hid ? ANON_SVG : fbUser.photoURL ? `<img src="${esc(fbUser.photoURL)}" alt="" referrerpolicy="no-referrer">` : `<span class="acct-ini">${esc((fbUser.displayName || fbUser.email || 'M').charAt(0).toUpperCase())}</span>`;
     const eyeTxt = hid ? 'Mostrar mis datos' : 'Ocultar mis datos';
     box.innerHTML = `<div class="acct-user"><span class="acct-pic">${pic}<button class="acct-eye" id="acctEye" title="${eyeTxt}" aria-label="${eyeTxt}" aria-pressed="${hid}">${hid ? ACCT_EYE_ON : ACCT_EYE_OFF}</button></span><div><b>${esc(name)}</b><small>${esc(mail)}</small></div></div>
       ${typeof accessState !== 'undefined' && accessState === 'pending' ? '<p class="acct-note">Falta activar tu cuenta con el número de compra.</p>' : ''}
-      <button class="btn ghost acct-out" id="acctOut">Cerrar sesión</button>`;
-    $('#acctOut').onclick = signOutGoogle;
+      ${mailPendiente() ? '<p class="acct-note">Falta confirmar tu mail.</p>' : ''}
+      <button class="btn ghost acct-out" id="acctMas">Mi cuenta</button>`;
+    $('#acctMas').onclick = abrirCuenta;
     $('#acctEye').onclick = e => {
       const pic = e.currentTarget.parentElement;
       // en el celu el primer toque muestra el ojito y el segundo lo aprieta
@@ -4502,10 +4521,108 @@ function renderAccount(){
       toggleAcctHidden();
     };
   } else {
-    box.innerHTML = `<button class="btn gbtn" id="acctIn" ${cloudState !== 'ready' ? 'disabled' : ''}>${G_ICON}<span>Continuar con Google</span></button>
+    box.innerHTML = `<button class="btn gbtn" id="acctIn" ${cloudState !== 'ready' ? 'disabled' : ''}>Entrar o crear cuenta</button>
       <p class="acct-note">Guardá tus diseños en tu cuenta y abrilos desde el celular o la compu.</p>`;
-    $('#acctIn').onclick = signInGoogle;
+    $('#acctIn').onclick = () => openLogin();
   }
+}
+// Google ya confirma el mail; con contraseña hay que tocar el link que se manda
+const mailPendiente = () => !!fbUser && !fbUser.emailVerified;
+const LOGIN_ERR = {
+  'auth/invalid-email':'Revisá el mail: parece que le falta algo.',
+  'auth/missing-password':'Escribí tu contraseña.',
+  'auth/weak-password':'La contraseña tiene que tener al menos 6 letras o números.',
+  'auth/too-many-requests':'Hubo muchos intentos seguidos. Esperá unos minutos y probá de nuevo.',
+  'auth/network-request-failed':'No hay conexión. Revisá internet y probá de nuevo.',
+  'auth/user-disabled':'Esta cuenta está bloqueada. Escribinos por WhatsApp.'
+};
+const LOGIN_MAL = 'El mail o la contraseña no coinciden. Si antes entrabas con Google, tocá “Olvidé mi contraseña” para crear una.';
+function openLogin(modo = 'entrar', mail = ''){
+  if (!fbAuth){ toast(cloudState === 'error' ? 'No se pudo conectar con las cuentas. Revisá internet y volvé a abrir TagStudio.' : 'Conectando… probá de nuevo en un segundo.'); return; }
+  const m = $('#modal'), c = $('#modalCard'), T = {
+    entrar:['Entrá a tu cuenta', 'Tus diseños, en el celu y en la compu.', 'Entrar'],
+    crear:['Creá tu cuenta', 'Es gratis. Guardás tus diseños y los abrís en cualquier celu o compu.', 'Crear cuenta'],
+    olvide:['Elegí una contraseña nueva', 'Te mandamos un mail con un link para crearla.', 'Mandarme el mail']
+  }[modo];
+  c.innerHTML = `<form class="login" novalidate><h2>${T[0]}</h2><p>${T[1]}</p>
+    ${APP || modo === 'olvide' ? '' : `<button class="btn gbtn" type="button" data-google>${G_ICON}<span>Continuar con Google</span></button><div class="login-o">o con tu mail</div>`}
+    <label>Mail<input class="field" name="mail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" value="${esc(mail)}"></label>
+    ${modo === 'olvide' ? '' : `<label>Contraseña<input class="field" name="clave" type="password" autocomplete="${modo === 'crear' ? 'new-password' : 'current-password'}"${modo === 'crear' ? ' placeholder="Mínimo 6 letras o números"' : ''}></label>`}
+    <p class="lock-err" role="alert"></p>
+    <div class="modal-actions"><button class="btn ghost" type="button" data-x>Cancelar</button><button class="btn primary" type="submit">${T[2]}</button></div>
+    <div class="login-pie">${modo === 'entrar' ? '<button class="link-btn" type="button" data-modo="olvide">Olvidé mi contraseña</button><button class="link-btn" type="button" data-modo="crear">Crear una cuenta</button>' : '<button class="link-btn" type="button" data-modo="entrar">Ya tengo cuenta</button>'}</div>
+    ${modo === 'crear' ? `<p class="login-legal">Al crear la cuenta aceptás la <a href="${API}/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</p>` : ''}</form>`;
+  m.hidden = false;
+  const f = c.querySelector('form'), err = f.querySelector('.lock-err'), ok = f.querySelector('[type="submit"]'), close = () => { m.hidden = true; };
+  m.onclick = null;   // un toque afuera no borra lo que estaba escribiendo
+  f.querySelector('[data-x]').onclick = close;
+  f.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => openLogin(b.dataset.modo, f.mail.value.trim()));
+  const g = f.querySelector('[data-google]'); if (g) g.onclick = () => { close(); signInGoogle(); };
+  (mail && f.clave ? f.clave : f.mail).focus();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const correo = f.mail.value.trim(), clave = f.clave ? f.clave.value : '';
+    err.textContent = '';
+    ok.disabled = true; ok.textContent = 'Un segundo…';
+    try {
+      if (modo === 'olvide'){
+        await fbAuth.sendPasswordResetEmail(correo).catch(x => { if (x.code !== 'auth/user-not-found') throw x; });
+        close(); await ask('Revisá tu mail', `Si ${correo} tiene una cuenta, en unos minutos te llega un link para elegir la contraseña. Fijate también en Spam.`, 'Listo', 'Cerrar');
+        return openLogin('entrar', correo);
+      }
+      if (modo === 'crear'){
+        const r = await fbAuth.createUserWithEmailAndPassword(correo, clave);
+        r.user.sendEmailVerification().catch(() => {});
+        close(); toast('¡Cuenta creada! Te mandamos un mail para confirmarla.');
+      } else {
+        await fbAuth.signInWithEmailAndPassword(correo, clave);
+        close(); toast('¡Listo! Ya entraste a tu cuenta.');
+      }
+    } catch(x){
+      const c = x && x.code;
+      err.textContent = c === 'auth/email-already-in-use' ? 'Ese mail ya tiene una cuenta. Tocá “Ya tengo cuenta”. Si antes entrabas con Google, ahí podés crear una contraseña.'
+        : LOGIN_ERR[c] || (/wrong-password|user-not-found|invalid-credential|invalid-login/.test(c) ? LOGIN_MAL : 'No se pudo. Probá de nuevo en un rato.');
+      ok.disabled = false; ok.textContent = T[2];
+    }
+  };
+}
+function abrirCuenta(){
+  if (!fbUser) return;
+  const m = $('#modal'), c = $('#modalCard'), nm = fbUser.displayName;
+  c.innerHTML = `<h2>Mi cuenta</h2>${nm && !acctHidden() ? `<p style="margin:0 0 4px;font-weight:700;color:var(--ink)">${esc(nm)}</p>` : ''}<p style="margin:0 0 16px">${esc(mailTxt('Sesión iniciada'))}</p>
+    ${mailPendiente() ? '<div class="login-aviso"><b>Confirmá tu mail</b><p>Tocá el link que te mandamos, así podés recuperar la cuenta si olvidás la contraseña. Fijate también en Spam.</p><div><button class="link-btn" data-ya>Ya lo confirmé</button><button class="link-btn" data-otro>Mandar de nuevo</button></div></div>' : ''}
+    <div class="modal-actions"><button class="btn ghost" data-eye>${acctHidden() ? 'Mostrar mis datos' : 'Ocultar mis datos'}</button><button class="btn ghost" data-x>Cerrar</button><button class="btn primary" data-out>Cerrar sesión</button></div>
+    <div class="login-pie"><button class="link-btn borrar" data-borrar>Borrar mi cuenta</button></div>`;
+  m.hidden = false;
+  const close = () => { m.hidden = true; }, on = (k, f) => { const b = c.querySelector(`[data-${k}]`); if (b) b.onclick = f; };
+  on('x', close);
+  on('out', () => { close(); signOut(); });
+  on('eye', () => { toggleAcctHidden(); abrirCuenta(); });
+  on('borrar', () => { close(); borrarCuenta(); });
+  on('otro', () => fbUser.sendEmailVerification().then(() => toast('Te mandamos otro mail'), e => toast(LOGIN_ERR[e.code] || 'No se pudo mandar. Probá en un rato.')));
+  on('ya', async () => {
+    try { await fbUser.reload(); fbUser = fbAuth.currentUser; } catch(e){}
+    if (mailPendiente()) return toast('Todavía no figura confirmado. Abrí el link del mail y probá de nuevo.');
+    renderAccount(); abrirCuenta(); toast('¡Mail confirmado!');
+  });
+  m.onclick = e => { if (e.target === m) close(); };
+}
+function olvidarDiseno(){
+  current = { id:null, name:'', created:0 };
+  try { localStorage.removeItem(DRAFT_KEY); } catch(e){}
+  if (!$('#editor').hidden){ document.body.classList.remove('has-sel', 'show-label', 'sheet-open'); show('home'); }
+}
+async function borrarCuenta(){
+  if (!(await ask('¿Borrar tu cuenta?', 'Se borran para siempre tu cuenta y los diseños guardados en ella, en todos tus aparatos. No se puede deshacer.', 'Borrar mi cuenta', 'Cancelar', true))) return;
+  toast('Borrando tu cuenta…');
+  try {
+    const res = await fetch(API + '/api/cuenta', { method:'DELETE', headers:{ 'Authorization':'Bearer ' + await fbUser.getIdToken(true) } });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return toast(d.error || 'No se pudo borrar la cuenta. Probá de nuevo.');
+  } catch(e){ return toast('No se pudo conectar. Tu cuenta no se borró: probá de nuevo.'); }
+  olvidarDiseno();
+  await fbAuth.signOut();
+  toast('Tu cuenta quedó borrada');
 }
 async function signInGoogle(){
   if (!fbAuth) return;
@@ -4521,43 +4638,49 @@ async function signInGoogle(){
     }
   }
 }
-async function signOutGoogle(){
+async function signOut(){
   if (!(await ask('¿Cerrar sesión?', 'Tus diseños quedan guardados en tu cuenta. Los vas a ver de nuevo cuando vuelvas a entrar.', 'Cerrar sesión'))) return;
   if (current.id) await persist();
-  current = { id:null, name:'', created:0 };
-  try { localStorage.removeItem(DRAFT_KEY); } catch(e){}
+  olvidarDiseno();
   await fbAuth.signOut();
-  if (!$('#editor').hidden){ document.body.classList.remove('has-sel', 'show-label', 'sheet-open'); show('home'); }
   toast('Sesión cerrada');
 }
-// La primera vez que alguien entra, sube a su cuenta los diseños que tenía en este navegador
+// Al entrar, sube a la cuenta lo que se guardó en este aparato desde la última vez que entró
 async function migrateLocal(u){
-  const key = 'tagstudio-migrado-' + u.uid;
-  try { if (localStorage.getItem(key)) return; } catch(e){}
-  let up = 0, big = 0;
+  const key = 'tagstudio-migrado-' + u.uid + (MINI ? '-mini' : '');
+  let desde = 0;
+  try { desde = +localStorage.getItem(key) || 0; } catch(e){}
+  const ahora = Date.now();
+  let up = 0, big = 0, fallo = false;
   try {
-    const local = await localStore.all();
-    for (const d of local){
+    // '1' es la marca vieja: esos diseños ya se subieron, y volver a subirlos traería de vuelta los que borró
+    for (const d of desde === 1 ? [] : await localStore.all()){
+      if (d.updated <= desde) continue;
       try { if (!(await cloud.get(d.id))){ await cloud.put(d); up++; } }
-      catch(e){ if (e.code === 'too-big') big++; }
+      catch(e){ if (e.code === 'too-big') big++; else fallo = true; }
     }
-    try { localStorage.setItem(key, '1'); } catch(e){}
-    if (up) toast(`Subimos ${up} diseño${up > 1 ? 's' : ''} de este navegador a tu cuenta`);
-    if (big) setTimeout(() => toast(`${big} diseño${big > 1 ? 's' : ''} con imágenes muy pesadas quedaron solo en este navegador`), 3000);
+    if (!fallo) try { localStorage.setItem(key, String(ahora)); } catch(e){}
+    if (up) toast(`Subimos ${up} diseño${up > 1 ? 's' : ''} de este ${APP ? 'celular' : 'navegador'} a tu cuenta`);
+    if (big) setTimeout(() => toast(`${big} diseño${big > 1 ? 's' : ''} con imágenes muy pesadas quedaron solo en este ${APP ? 'celular' : 'navegador'}`), 3000);
   } catch(e){}
 }
 async function initCloud(){
-  if (MINI) return;   // la Mini no usa cuentas: los diseños quedan en el aparato
   renderAccount();
-  if (!HAS_SERVER) return;
+  if (!CUENTAS) return;
   try {
-    await loadScript(FB_V + 'firebase-app-compat.js');
-    await loadScript(FB_V + 'firebase-auth-compat.js');
-    await loadScript(FB_V + 'firebase-firestore-compat.js');
-    firebase.initializeApp(FB_CONFIG);
+    if (APP){
+      await loadScript('/firebase.js');   // app-celular/src/firebase.js
+      window.iniciarFirebase(FB_CONFIG);
+    } else {
+      await loadScript(FB_V + 'firebase-app-compat.js');
+      await loadScript(FB_V + 'firebase-auth-compat.js');
+      await loadScript(FB_V + 'firebase-firestore-compat.js');
+      firebase.initializeApp(FB_CONFIG);
+    }
     fbAuth = firebase.auth(); fbDb = firebase.firestore();
-    fbAuth.useDeviceLanguage();
-    fbAuth.getRedirectResult().catch(() => {});
+    await fbDb.enablePersistence({ synchronizeTabs:true }).then(() => { fbOffline = true; }, () => {});
+    fbAuth.languageCode = 'es';   // idioma de los mails de confirmación y de contraseña
+    if (!APP) fbAuth.getRedirectResult().catch(() => {});
     cloudState = 'ready'; renderAccount(); refreshAccess();
     fbAuth.onAuthStateChanged(async u => {
       const was = fbUser && fbUser.uid;
@@ -4565,7 +4688,7 @@ async function initCloud(){
       if (!u) stopQueue();
       renderAccount();
       refreshAccess();
-      if (u && u.uid !== was){ await migrateLocal(u); loadSizes(); }
+      if (u && u.uid !== was){ await migrateLocal(u); if (!MINI) loadSizes(); }
       renderMyDesigns(); updateResume();
       if (!$('#editor').hidden && $('#ed').dataset.tool === 'saved') fillSavedList();
       if (!$('#start').hidden) renderStart();
@@ -4610,7 +4733,7 @@ function lockCardHTML(){
 function applyLock(){
   const locked = accessState !== 'active';
   ['home','full','crop','tpl','queue'].forEach(id => $('#' + id).classList.toggle('locked', locked));
-  if (!locked && fbUser && !queueUnsub) startQueue();
+  if (!locked && fbUser && !queueUnsub && HAS_SERVER && !MINI) startQueue();
   if (locked) stopQueue();
   $$('.st-item[data-sec]').forEach(b => b.classList.toggle('is-locked', locked && b.dataset.sec !== 'start' && b.dataset.sec !== 'guide' && b.dataset.sec !== 'tips'));
   const gc = $('#guideCta'); if (gc) gc.hidden = ABIERTO || !!fbUser || !HAS_SERVER;
@@ -4644,7 +4767,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('click', e => {
   const s = e.target.closest('.lock-card [data-signin]');
-  if (s){ if (!fbAuth) toast('Conectando… probá de nuevo en un segundo.'); else signInGoogle(); }
+  if (s) openLogin();
 });
 
 /* ================= Cola de impresión (mandar del celu a la compu) ================= */
@@ -5306,7 +5429,7 @@ $('#tipsList').addEventListener('click', e => {
   if (e.target.closest('[data-go-guide]')){ e.preventDefault(); goSection('guide'); return; }
   if (e.target.closest('[data-tip-login]')){
     if (!HAS_SERVER){ toast('Iniciar sesión funciona en studio.tagship.ar'); return; }
-    if (!fbUser){ if (fbAuth) signInGoogle(); else toast('Conectando… probá de nuevo en un segundo.'); }
+    if (!fbUser) openLogin();
     else goSection('home');   // ya inició sesión pero falta activar: ahí está el paso del número de compra
   }
 });
@@ -5327,8 +5450,8 @@ function goSection(sec){
   try { history.replaceState(null, '', HAS_SERVER ? path : (sec === 'start' ? location.pathname + location.search : '#' + sec)); } catch(e){}
   if (sec === 'crop' && crop.pdf) cropRenderPage(crop.page);
 }
-function googleBtn(cls){
-  return `<button class="btn gbtn ${cls || ''}" data-signin>${G_ICON}<span>Continuar con Google</span></button>`;
+function loginBtn(cls){
+  return `<button class="btn gbtn ${cls || ''}" data-signin>Entrar o crear cuenta</button>`;
 }
 let startArtDone = false;
 async function renderStartArt(){
@@ -5350,13 +5473,13 @@ async function renderStartArt(){
 }
 async function renderStart(){
   const first = fbUser && (fbUser.displayName || '').split(' ')[0];
-  $('#startAuth').innerHTML = ABIERTO ? '<button class="btn primary big" data-go="home">Empezar a diseñar</button>' : fbUser ? '' : googleBtn('big');
+  $('#startAuth').innerHTML = ABIERTO ? '<button class="btn primary big" data-go="home">Empezar a diseñar</button>' : fbUser ? '' : loginBtn('big');
   const hello = $('#startHello');
   hello.hidden = !fbUser;
-  if (fbUser) hello.innerHTML = `Hola${first && !acctHidden() ? ', ' + esc(first) : ''}. Tus diseños se guardan en tu cuenta de Google.`;
+  if (fbUser) hello.innerHTML = `Hola${first && !acctHidden() ? ', ' + esc(first) : ''}. Tus diseños se guardan en tu cuenta.`;
   $('#syncCta').innerHTML = fbUser
     ? `<p class="sync-ok"><span>✓</span> ${acctHidden() ? 'Sesión iniciada' : `Sesión iniciada como <b>${esc(mailTxt('tu cuenta'))}</b>`}</p><button class="btn sync-btn" data-go="home">Ver mis diseños</button>`
-    : googleBtn('sync-btn');
+    : loginBtn('sync-btn');
   renderStartArt();
   // últimos diseños
   let list = [];
@@ -5372,9 +5495,8 @@ $('#start').addEventListener('click', async e => {
   const go = e.target.closest('[data-go]'), sig = e.target.closest('[data-signin]'), op = e.target.closest('[data-open]');
   if (go) goSection(go.dataset.go);
   else if (sig){
-    if (!HAS_SERVER) toast('Iniciar sesión con Google funciona en tagstudio.onrender.com');
-    else if (!fbAuth) toast('Conectando… probá de nuevo en un segundo.');
-    else signInGoogle();
+    if (!CUENTAS) toast('Las cuentas funcionan en studio.tagship.ar');
+    else openLogin();
   } else if (op){
     const rec = ($('#startRecentGrid')._list || []).find(x => x.id === op.dataset.open);
     if (rec) openDesign(rec);
