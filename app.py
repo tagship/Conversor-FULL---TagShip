@@ -120,6 +120,12 @@ def mini_archivos(nombre):
     return resp
 
 
+@app.route("/cuenta")
+def pagina_cuenta():
+    # A donde llevan los mails de las cuentas: confirmar el mail y elegir contraseña (Firebase > Plantillas > URL de acción)
+    return send_from_directory(STUDIO_DIR, "cuenta.html")
+
+
 @app.route("/privacidad")
 def privacidad():
     # Política de privacidad de la web y de la app (la piden App Store y Google Play)
