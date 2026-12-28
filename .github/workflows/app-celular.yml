@@ -1,7 +1,7 @@
 name: TagStudio para Android
 on:
   push:
-    paths: ["app-celular/**", "studio/index.html", "studio/mini/**", ".github/workflows/app-celular.yml"]
+    paths: ["app-celular/**", "!app-celular/ios/**", "!app-celular/probar-iphone.sh", "studio/index.html", "studio/mini/**", ".github/workflows/app-celular.yml"]
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -21,11 +21,18 @@ jobs:
         working-directory: app-celular
       - run: npm run armar && npx cap sync android
         working-directory: app-celular
-      - run: ./gradlew assembleDebug --no-daemon
+      - run: ./gradlew assembleDebug bundleRelease --no-daemon
         working-directory: app-celular/android
-      - run: cp app-celular/android/app/build/outputs/apk/debug/app-debug.apk TagStudio-prueba.apk
+      # el .aab es para Google Play. Sale sin firmar a propósito: la firma no se guarda en este repositorio, que es público
+      - run: |
+          cp app-celular/android/app/build/outputs/apk/debug/app-debug.apk TagStudio-prueba.apk
+          cp app-celular/android/app/build/outputs/bundle/release/app-release.aab TagStudio-sin-firmar.aab
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: TagStudio-prueba.apk }
+        with:
+          name: apk
+          path: |
+            TagStudio-prueba.apk
+            TagStudio-sin-firmar.aab
   probar:
     needs: compilar
     runs-on: ubuntu-latest
@@ -62,4 +69,4 @@ jobs:
         with: { name: apk }
       - run: |
           gh release view tagstudio-android >/dev/null 2>&1 || gh release create tagstudio-android --prerelease --latest=false --title "TagStudio para Android (prueba)" --notes "Versión de prueba. Todavía no está en Google Play."
-          gh release upload tagstudio-android TagStudio-prueba.apk --clobber
+          gh release upload tagstudio-android TagStudio-prueba.apk TagStudio-sin-firmar.aab --clobber

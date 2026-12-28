@@ -6,6 +6,8 @@ mkdir -p capturas
 foto(){ adb exec-out screencap -p > "capturas/$1.png"; }
 # pantalla más chica: las capturas pesan poco y entran en el registro
 adb shell wm size 540x1200; adb shell wm density 210
+# en el Android simulado a veces se cuelga la pantalla de inicio y su aviso tapa la app
+adb shell settings put global hide_error_dialogs 1
 adb install -r TagStudio-prueba.apk
 adb logcat -c
 adb shell am start -W -n "$app/ar.tagship.tagstudio.MainActivity"
