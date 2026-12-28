@@ -1,5 +1,5 @@
 # Arma la app de iPhone y la sube a App Store Connect (TestFlight). Se corre a mano desde main.
-# Sin los secretos APPLE_* solo comprueba que la versión para la tienda se arme bien.
+# Al cambiar este archivo solo comprueba que la versión para la tienda se arme bien.
 name: Subir TagStudio a la App Store
 on:
   workflow_dispatch: {}
@@ -34,12 +34,12 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           CLAVE: ${{ secrets.APPLE_KEY_P8 }}
-          CLAVE_ID: ${{ secrets.APPLE_KEY_ID }}
-          EMISOR: ${{ secrets.APPLE_ISSUER_ID }}
-          EQUIPO: ${{ secrets.APPLE_TEAM_ID }}
+          CLAVE_ID: ${{ vars.APPLE_KEY_ID }}
+          EMISOR: ${{ vars.APPLE_ISSUER_ID }}
+          EQUIPO: ${{ vars.APPLE_TEAM_ID }}
         run: |
           for v in CLAVE CLAVE_ID EMISOR EQUIPO; do
-            [ -n "${!v}" ] || { echo "Falta cargar los secretos APPLE_* del repositorio"; exit 1; }
+            [ -n "${!v}" ] || { echo "Falta cargar los datos APPLE_* del repositorio"; exit 1; }
           done
           trap 'rm -f "$RUNNER_TEMP/clave.p8"' EXIT
           (umask 077; printf '%s\n' "$CLAVE" > "$RUNNER_TEMP/clave.p8")
