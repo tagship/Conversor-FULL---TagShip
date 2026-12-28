@@ -83,7 +83,7 @@ def main():
     (WWW / "mini.html").write_text(reemplazar(mini, 'class="mini"', 'class="mini app"'), encoding="utf-8")
 
     (WWW / "mini").mkdir()
-    for nombre in ("mini.js", "mini.css", "tagship-mini.webp"):
+    for nombre in ("mini.js", "mini.css", "tagship-mini.webp", "tagship-mini-chica.webp", "tagship-i-chica.webp"):
         shutil.copy(REPO / "studio/mini" / nombre, WWW / "mini" / nombre)
     logos = [re.search(rf'<img class="{c}" src="(data:image/png;base64,[^"]+)"', html)[1] for c in ("logo-light", "logo-dark")]
     inicio = (AQUI / "src/inicio.html").read_text(encoding="utf-8")
