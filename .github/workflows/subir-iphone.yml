@@ -5,20 +5,21 @@ on:
   workflow_dispatch:
     inputs:
       maquina:
-        description: Mac donde se arma. Si una no arranca por falta de lugar en GitHub, probar la otra.
+        description: Mac donde se arma. Si una no arranca por falta de lugar en GitHub, probar la otra. Las Intel se cuelgan al compilar.
         type: choice
-        options: [macos-latest, macos-26-intel]
+        options: [macos-latest, macos-26]
         default: macos-latest
   push:
     paths: [".github/workflows/subir-iphone.yml", "app-celular/ios/App/exportar.plist"]
 permissions:
   contents: read
 concurrency:
-  group: subir-iphone-${{ github.ref }}
+  group: subir-iphone-${{ github.ref }}-${{ inputs.maquina }}
+  cancel-in-progress: true
 jobs:
   subir:
     runs-on: ${{ inputs.maquina || 'macos-latest' }}
-    timeout-minutes: 90   # la Mac Intel de GitHub tarda más de media hora
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

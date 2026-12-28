@@ -1,6 +1,7 @@
 name: TagStudio para iPhone
 on:
   push:
+    branches: [main]   # las Mac de GitHub son pocas: una sola prueba por cambio
     paths: ["app-celular/**", "!app-celular/android/**", "!app-celular/probar.sh", "studio/index.html", "studio/mini/**", ".github/workflows/app-iphone.yml"]
   workflow_dispatch: {}
 permissions:
