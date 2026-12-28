@@ -27,6 +27,7 @@ button{ display:grid; grid-template-columns:72px 1fr; gap:16px; align-items:cent
 button:active, button:focus-visible{ border-color:var(--blue); background:var(--blue-soft); outline:none; }
 button svg{ width:72px; height:72px; fill:none; stroke:var(--blue); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
 b{ display:block; font:700 18px/1.2 "Poppins",sans-serif; margin-bottom:4px; } small{ font-size:13.5px; color:var(--muted); display:block; }
+.priv{ display:block; text-align:center; margin-top:20px; padding:12px; font-size:13.5px; color:var(--muted); }
 </style>
 <script src="/nativo.js"></script>
 </head>
@@ -38,6 +39,7 @@ b{ display:block; font:700 18px/1.2 "Poppins",sans-serif; margin-bottom:4px; } s
     <span><b>TagShip I</b><small>Etiquetas de hasta 100 × 150 mm. Diseñás acá y mandás el PDF a tu compu para imprimir.</small></span></button>
   <button data-i="mini"><svg viewBox="0 0 72 72" aria-hidden="true"><rect x="14" y="26" width="44" height="36" rx="9"/><path d="M23 26V9l4 3 4.500-3 4.500 3 4.500-3 4.500 3 4.500-3v17M30 18h12"/><circle cx="36" cy="46" r="4"/></svg>
     <span><b>TagShip Mini</b><small>Stickers en rollo continuo. Imprimís directo por Bluetooth.</small></span></button>
+  <a class="priv" href="https://studio.tagship.ar/privacidad" target="_blank" rel="noopener">Política de privacidad</a>
 </main>
 <script>
 document.querySelectorAll('button').forEach(function(b){ b.onclick = function(){
