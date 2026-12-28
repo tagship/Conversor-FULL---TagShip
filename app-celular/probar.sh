@@ -14,7 +14,7 @@ adb shell am start -W -n "$app/ar.tagship.tagstudio.MainActivity"
 sleep 15; foto 1-inicio
 ancho=540; alto=1200
 adb shell input tap $((ancho / 2)) $((alto * 44 / 100)); sleep 12; foto 2-mini
-adb shell input tap $((ancho * 72 / 100)) $((alto * 8 / 100)); sleep 5; foto 3-conectar
+adb shell input tap $((ancho * 26 / 100)) $((alto * 37 / 100)); sleep 5; foto 3-conectar
 adb shell input tap $((ancho * 37 / 100)) $((alto * 55 / 100)); sleep 5; foto 4-bluetooth
 adb shell input keyevent BACK; sleep 2
 adb shell input keyevent BACK; sleep 3; foto 5-atras

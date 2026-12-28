@@ -3,21 +3,11 @@
 .mini:not(.listo) #studio{ visibility:hidden; }
 .mini:not(.listo) body::before{ content:""; position:fixed; left:50%; top:42%; width:34px; height:34px; margin:-17px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--blue); animation:mn-gira .8s linear infinite; }
 @keyframes mn-gira{ to{ transform:rotate(360deg); } }
-.mini .st-nav, .mini #home > .full-head, .mini #home > .tutorial, .mini #home > .st-sec:not(#myDesigns):not(.mn-sec),
-.mini .ed-top .ts-word, .mini #exAlt, .mini #dualBar { display:none !important; }
-.mini .studio{ grid-template-columns:minmax(0,1fr); }
-.mini .st-main{ width:100%; max-width:1040px; margin:0 auto; padding-top:18px; }
-.mn-top{ display:flex; align-items:center; gap:14px; padding-right:48px; margin-bottom:28px; }
-.mn-logo img{ height:54px; }
-.mn-top .imp-sw{ order:-1; } .mn-top .mn-logo{ order:-2; margin-right:0; } .mn-top .mn-conn{ margin-left:auto; }
+.mini #home > .tutorial, .mini #home > .st-sec:not(#myDesigns):not(.mn-sec),
+.mini #exAlt, .mini #dualBar { display:none !important; }
 .mn-conn{ display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:999px; background:var(--surface); padding:9px 14px; font-weight:600; font-size:13.5px; }
 .mn-conn::before{ content:""; width:9px; height:9px; border-radius:50%; background:#B4BBC9; }
 .mn-conn.on::before{ background:#1FA35B; }
-.mn-hero{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,300px); gap:32px; align-items:center; margin:0 0 34px; }
-.mn-hero img{ width:100%; height:auto; filter:drop-shadow(0 18px 22px rgba(0,0,0,.22)); }
-.mn-hero p{ margin:0; max-width:46ch; color:var(--muted); font-size:16.5px; line-height:1.5; }
-.mn-h1{ font:800 clamp(27px,5vw,50px)/1.05 "Poppins",sans-serif; letter-spacing:-.03em; margin:0 0 14px; }
-.mn-top .imp-sw a{ grid-template-columns:auto minmax(0,1fr); justify-items:start; align-content:center; align-items:center; text-align:left; padding:6px 14px 6px 8px; } .mn-top .imp-sw img{ width:46px; height:40px; }
 .mn-tiles{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
 .mn-tile{ display:grid; gap:4px; align-content:start; text-align:left; border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:16px; min-width:0; }
 .mn-tile:hover{ border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-soft); }
@@ -43,10 +33,7 @@
 .mn-draw button[data-w] i{ border-radius:50%; background:var(--ink); } .mn-draw button.on{ background:var(--blue-soft); }
 @media (max-width:860px){
   .mn-tiles{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .mn-tile{ padding:13px; }
-  .mn-top{ flex-wrap:wrap; gap:12px 8px; margin-bottom:22px; padding-right:0; } .mn-logo img{ height:46px; } .mn-top .mn-conn{ margin-right:44px; }
-  .mn-top .imp-sw{ order:1; flex:1 0 100%; }
-  .mn-hero{ grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:12px; margin-bottom:26px; } .mn-hero p{ font-size:14px; }
-  .mn-conn{ padding:8px 11px; font-size:12.5px; } .mn-tpls{ columns:2; }
+  .mn-tpls{ columns:2; }
 }
 .mini a.btn{ text-decoration:none; }
 /* Rollo continuo: el papel termina en la línea de corte */

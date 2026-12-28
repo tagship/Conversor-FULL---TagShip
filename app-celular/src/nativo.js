@@ -67,11 +67,13 @@ Object.defineProperty(navigator, 'bluetooth', { value:bluetooth, configurable:tr
 /* ---- Botón Atrás de Android ---- */
 App.addListener('backButton', () => {
   if (!enEditor){ App.exitApp(); return; }
+  if (document.documentElement.classList.contains('menu-abierto')){ $('#stFondo').click(); return; }
   if (visible('#modal')){ $('#modal').click(); return; }
   if ($('#ed.drawer-open')){ $('#ed').classList.remove('drawer-open'); return; }
   if (document.body.classList.contains('sheet-open')){ document.body.classList.remove('sheet-open'); return; }
   if (visible('#editor')){ $('#btnHome').click(); return; }
   if (visible('#tpl')){ $('#tplBack').click(); return; }
+  if (!visible('#home')){ $('.st-item[data-sec="home"]').click(); return; }
   App.exitApp();
 });
 
@@ -92,19 +94,10 @@ if (enEditor && window.visualViewport){
   document.addEventListener('focusout', () => setTimeout(acomodar, 150));
 }
 
-/* ---- Cambiar de impresora ---- */
+/* ---- Textos que cambian adentro de la app ---- */
 if (enEditor) document.addEventListener('DOMContentLoaded', () => {
-  // El selector de impresora es el mismo de la web, pero adentro de la app y recordando la elegida
-  document.addEventListener('click', e => {
-    const a = e.target.closest('.imp-sw a');
-    if (!a) return;
-    e.preventDefault();
-    const i = a.classList.contains('imp-m') ? 'mini' : 'tagship';
-    if (location.pathname === '/' + i + '.html') return;
-    try { localStorage.setItem('app-impresora', i); } catch(err){}
-    location.replace('/' + i + '.html');
-  });
-  $('#home .crop-sub').textContent = 'Elegí un tamaño y empezá con una plantilla o en blanco.';
+  $('.st-item[data-sec="guide"] span').textContent = 'Tutoriales';
+  const g = $('#guide .full-head'); g.children[0].textContent = 'Tutoriales'; g.children[1].textContent = 'Cómo colocar cada rollo en tu TagShip e imprimir desde la compu, paso a paso.';
   document.querySelectorAll('.drawer .hint').forEach(h => { h.textContent = h.textContent.replace('en este navegador', 'en este celular'); });
   if (!document.documentElement.classList.contains('mini')) $('#btnQueue').textContent = 'Descargar';
 });
