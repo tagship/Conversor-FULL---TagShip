@@ -8,7 +8,6 @@ import { BleClient, ConnectionPriority } from '@capacitor-community/bluetooth-le
 
 const $ = s => document.querySelector(s);
 const visible = s => { const e = $(s); return !!e && !e.hidden; };
-const INICIO = '/index.html?elegir';
 const enEditor = document.documentElement.classList.contains('app');
 
 /* ---- Guardar o compartir ---- */
@@ -73,7 +72,7 @@ App.addListener('backButton', () => {
   if (document.body.classList.contains('sheet-open')){ document.body.classList.remove('sheet-open'); return; }
   if (visible('#editor')){ $('#btnHome').click(); return; }
   if (visible('#tpl')){ $('#tplBack').click(); return; }
-  location.href = INICIO;
+  App.exitApp();
 });
 
 /* ---- Teclado: esconde la barra de herramientas y deja el panel justo arriba, para que se vea lo que se escribe ---- */
@@ -95,10 +94,16 @@ if (enEditor && window.visualViewport){
 
 /* ---- Cambiar de impresora ---- */
 if (enEditor) document.addEventListener('DOMContentLoaded', () => {
-  const b = document.createElement('button');
-  b.className = 'app-cambiar'; b.type = 'button'; b.textContent = 'Cambiar de impresora';
-  b.onclick = () => { location.href = INICIO; };
-  $('.st-main').prepend(b);
+  // El selector de impresora es el mismo de la web, pero adentro de la app y recordando la elegida
+  document.addEventListener('click', e => {
+    const a = e.target.closest('.imp-sw a');
+    if (!a) return;
+    e.preventDefault();
+    const i = a.classList.contains('imp-m') ? 'mini' : 'tagship';
+    if (location.pathname === '/' + i + '.html') return;
+    try { localStorage.setItem('app-impresora', i); } catch(err){}
+    location.replace('/' + i + '.html');
+  });
   $('#home .crop-sub').textContent = 'Elegí un tamaño y empezá con una plantilla o en blanco.';
   document.querySelectorAll('.drawer .hint').forEach(h => { h.textContent = h.textContent.replace('en este navegador', 'en este celular'); });
   if (!document.documentElement.classList.contains('mini')) $('#btnQueue').textContent = 'Descargar';

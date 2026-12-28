@@ -75,6 +75,8 @@ def main():
     html = letras(librerias((REPO / "studio/index.html").read_text(encoding="utf-8")))
     html = re.sub(r'<link rel="(?:manifest|apple-touch-icon)"[^>]*>\n?', "", html)
     html = reemplazar(html, "</head>", '<link rel="stylesheet" href="/app.css">\n<script src="/nativo.js"></script>\n</head>')
+    # la app entra directo a diseñar: el inicio de la web no se tiene que ver ni un instante
+    html = reemplazar(reemplazar(html, '<div id="start">', '<div id="start" hidden>'), '<div id="home" hidden>', '<div id="home">')
     (WWW / "tagship.html").write_text(reemplazar(html, '<html lang="es">', '<html lang="es" class="app">'), encoding="utf-8")
     mini = html
     for viejo, nuevo in cambios_mini():
@@ -83,7 +85,7 @@ def main():
     (WWW / "mini.html").write_text(reemplazar(mini, 'class="mini"', 'class="mini app"'), encoding="utf-8")
 
     (WWW / "mini").mkdir()
-    for nombre in ("mini.js", "mini.css", "tagship-mini.webp"):
+    for nombre in ("mini.js", "mini.css", "tagship-mini.webp", "tagship-mini-chica.webp", "tagship-i-chica.webp"):
         shutil.copy(REPO / "studio/mini" / nombre, WWW / "mini" / nombre)
     logos = [re.search(rf'<img class="{c}" src="(data:image/png;base64,[^"]+)"', html)[1] for c in ("logo-light", "logo-dark")]
     inicio = (AQUI / "src/inicio.html").read_text(encoding="utf-8")

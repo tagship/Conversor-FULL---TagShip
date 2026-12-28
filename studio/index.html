@@ -2023,6 +2023,7 @@ async function templateThumb(t, key){
   const ck = key + ':' + t.id;
   if (thumbCache.has(ck)) return thumbCache.get(ck);
   await fontsReady;
+  await sleep(0);   // una por vez: en celus lentos, todas juntas traban la pantalla
   const sz = SIZES[key], lying = t.orient === 'h', w = (lying ? sz.h : sz.w) * MM, h = (lying ? sz.w : sz.h) * MM;
   const sc = new fabric.StaticCanvas(null, { width:w, height:h, backgroundColor:'#ffffff', renderOnAddRemove:false });
   const objs = await t.build();
@@ -3699,7 +3700,7 @@ async function goHome(force){
   return true;
 }
 $('#btnHome').onclick = () => goHome();
-$$('.ts-word[href="#"]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!$('#editor').hidden && !(await goHome())) return; goSection('start'); });
+$$('.ts-word[href="#"]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!$('#editor').hidden && !(await goHome())) return; goSection(MINI || APP ? 'home' : 'start'); });
 $('#tplBack').onclick = () => show('home');
 $$('[data-size]').forEach(b => b.onclick = () => { sizeKey = b.dataset.size; orient = 'v'; sepMode = false; show('tpl'); buildTemplateScreen(); });
 try { if (localStorage.getItem('tagstudio-visto-instalar') === '1'){ const n = $('#stNewInst'); if (n) n.remove(); } } catch(e){}
@@ -5509,7 +5510,7 @@ $('#start').addEventListener('click', async e => {
   renderMyDesigns();
   initCloud();
   applyLock();
-  if (!$('#start').hidden) renderStart();
+  if (!MINI && !$('#start').hidden) renderStart();
   getDownloads();
   const pre = [];
   FONTS.forEach(f => { pre.push(loadFont(f, 400)); pre.push(loadFont(f, 700)); });
