@@ -1481,7 +1481,7 @@ const MM = 4;               // unidades del lienzo por milímetro
 const EXPORT_SCALE = 2;     // 8 puntos por mm = 203 dpi (resolución real de la TagShip)
 const MARGIN_MM = 3;
 const INK = '#000000', PAPER = '#ffffff';
-const DRAFT_KEY = 'tagship-editor-borrador-v1';
+const DRAFT_KEY = document.documentElement.classList.contains('mini') ? 'tagship-mini-borrador-v1' : 'tagship-editor-borrador-v1';
 const PROPS = ['tsType','tsLocked','qrData','bcData','origSrc','imgStyle','imgThreshold','imgInvert','imgCrop',
   'lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','hasControls'];
 const FONTS = ['Inter','Poppins','Montserrat','Archivo Black','Bebas Neue','Oswald','Anton','Roboto Slab',
@@ -1489,6 +1489,9 @@ const FONTS = ['Inter','Poppins','Montserrat','Archivo Black','Bebas Neue','Oswa
 const PT = 0.25/0.3528; // unidades -> puntos tipográficos
 
 const $ = s => document.querySelector(s);
+// Mini Studio (/mini): la misma página, con la interfaz de studio/mini/mini.js para la TagShip Mini. La clase la pone app.py
+const MINI = document.documentElement.classList.contains('mini');
+let miniUI = null;
 // Celular o tablet: no tienen la TagShip conectada, así que mandan a la cola de impresión
 const IS_PHONE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
 document.documentElement.classList.add(IS_PHONE ? 'is-phone' : 'is-desktop');
@@ -1516,6 +1519,7 @@ function sizeFromKey(key){
   const w = +m[1], h = +m[2], lanes = +(m[3] || 1), gap = m[4] != null ? +m[4] : 3;
   const sz = { label:`${w} × ${h} mm${lanes === 3 ? ' triple banda' : lanes === 2 ? ' doble banda' : ''}`, w, h, custom:true,
     margin:Math.max(1, Math.min(3, Math.min(w, h) * 0.06)), k:Math.max(0.25, Math.min(1, w / 100, h / 66)), file:`${w}x${h}${lanes > 1 ? '-' + lanes + 'bandas' : ''}` };
+  if (MINI){ sz.rotatable = true; sz.margin = 1; }
   if (lanes > 1) sz.dual = { pageW:+(w * lanes + gap * (lanes - 1)).toFixed(2), gap, lanes };
   SIZES[key] = sz;
   return sz;
@@ -2056,7 +2060,7 @@ async function templateThumb(t, key){
   const ck = key + ':' + t.id;
   if (thumbCache.has(ck)) return thumbCache.get(ck);
   await fontsReady;
-  const sz = SIZES[key], w = sz.w * MM, h = sz.h * MM;
+  const sz = SIZES[key], lying = t.orient === 'h', w = (lying ? sz.h : sz.w) * MM, h = (lying ? sz.w : sz.h) * MM;
   const sc = new fabric.StaticCanvas(null, { width:w, height:h, backgroundColor:'#ffffff', renderOnAddRemove:false });
   const objs = await t.build();
   objs.forEach(o => sc.add(o));
@@ -2744,7 +2748,7 @@ function sw(group, cur, opts){
 }
 const titleOf = o => {
   if (o.type === 'activeSelection') return `${o.size()} elementos`;
-  return ({ text:'Texto', image:'Imagen', placeholder:'Espacio para logo', qr:'Código QR', barcode:'Código de barras', shape:'Forma', line:'Línea', icon:'Ícono', group:'Grupo' })[o.tsType] || 'Elemento';
+  return ({ text:'Texto', image:'Imagen', placeholder:'Espacio para logo', qr:'Código QR', barcode:'Código de barras', shape:'Forma', line:'Línea', icon:'Ícono', group:'Grupo', draw:'Dibujo' })[o.tsType] || 'Elemento';
 };
 function commonHTML(o){
   const locked = !!(o.tsLocked || (o.type === 'activeSelection' && o.getObjects().every(x => x.tsLocked)));
@@ -3037,6 +3041,7 @@ function bindQrForm(prefix, data, go, containerSel, btnLabel){
 
 /* ================= Cajón de herramientas ================= */
 function openTool(tool){
+  if (miniUI) miniUI.stopDrawing();
   const ed = $('#ed');
   const mobile = window.matchMedia('(max-width: 860px)').matches;
   if (tool === 'label'){
@@ -3345,7 +3350,7 @@ const localStore = {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
       let r;
-      try { r = indexedDB.open('tagship-editor', 1); } catch(e){ rej(e); return; }
+      try { r = indexedDB.open(MINI ? 'tagship-mini' : 'tagship-editor', 1); } catch(e){ rej(e); return; }
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('designs')) r.result.createObjectStore('designs', { keyPath:'id' }); };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -3467,7 +3472,7 @@ async function renderMyDesigns(){
   try { list = await store.all(); } catch(e){ sec.hidden = true; return; }
   sec.hidden = !list.length;
   const w = $('#myWhere');
-  if (w) w.textContent = fbUser ? (acctHidden() ? 'Guardados en tu cuenta: los ves en todos tus dispositivos.' : `Guardados en tu cuenta (${mailTxt('Google')}): los ves en todos tus dispositivos.`) : 'Se guardan en este navegador. Iniciá sesión con Google para tenerlos en todos tus dispositivos.';
+  if (w) w.textContent = fbUser ? (acctHidden() ? 'Guardados en tu cuenta: los ves en todos tus dispositivos.' : `Guardados en tu cuenta (${mailTxt('Google')}): los ves en todos tus dispositivos.`) : MINI ? 'Se guardan en este aparato, en este navegador.' : 'Se guardan en este navegador. Iniciá sesión con Google para tenerlos en todos tus dispositivos.';
   grid.innerHTML = list.map(d => `<div class="my-card" data-id="${d.id}">
       <button class="my-open" data-act="open" aria-label="Abrir ${esc(d.name)}"><img src="${d.thumb}" alt=""></button>
       <div><div class="my-name">${esc(d.name)}</div><div class="my-meta">${esc(sizeLabel(d.size))} · ${fmtDate(d.updated)}</div></div>
@@ -3547,7 +3552,7 @@ async function applyTemplate(t, fromEditor){
   const run = async () => {
     canvas.discardActiveObject();
     canvas.clear(); canvas.backgroundColor = PAPER;
-    orient = 'v';
+    orient = (t && t.orient) || 'v';
     if (!fromEditor) sepMode = false;
     if (t){
       await fontsReady;
@@ -3644,8 +3649,8 @@ $('#zoomOut').onclick = () => setZoom(zoom / 1.15, true);
 $('#zoomFit').onclick = () => fitZoom();
 $('#thermal').onchange = e => $('#labelWrap').classList.toggle('thermal', e.target.checked);
 $('#btnExport').onclick = () => exportDialog('download');
-$('#btnPrint').onclick = () => exportDialog('print');
-$('#btnQueue').onclick = () => exportDialog('queue');
+$('#btnPrint').onclick = () => miniUI ? miniUI.print() : exportDialog('print');
+$('#btnQueue').onclick = () => miniUI ? miniUI.print() : exportDialog('queue');
 function confirmLeave(){
   return new Promise(res => {
     const m = $('#modal'), c = $('#modalCard');
@@ -4389,7 +4394,8 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pai
 paintThemeButtons();
 {
   const path = location.pathname.replace(/\/$/, '');
-  if (location.hash === '#full' || path === '/full') show('full');
+  if (MINI) show('home');
+  else if (location.hash === '#full' || path === '/full') show('full');
   else if (location.hash === '#crop' || path === '/recortar') show('crop');
   else if (location.hash === '#home' || path === '/disenos') show('home');
   else if (location.hash === '#queue' || path === '/cola') setTimeout(() => show('queue'));   // después de cargar la cola, que se define más abajo
@@ -4531,6 +4537,7 @@ async function migrateLocal(u){
   } catch(e){}
 }
 async function initCloud(){
+  if (MINI) return;   // Mini Studio no usa cuentas: los diseños quedan en el aparato
   renderAccount();
   if (!HAS_SERVER) return;
   try {
@@ -4558,10 +4565,10 @@ async function initCloud(){
 
 /* ================= Acceso: cuenta de Google + número de compra ================= */
 // 'checking' mientras carga, 'anon' sin sesión, 'pending' con sesión pero sin activar, 'active' habilitado
-let accessState = HAS_SERVER ? 'checking' : 'active';
+let accessState = HAS_SERVER && !MINI ? 'checking' : 'active';
 const LOCK_ICO = '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 async function refreshAccess(){
-  if (!HAS_SERVER){ accessState = 'active'; applyLock(); return; }
+  if (!HAS_SERVER || MINI){ accessState = 'active'; applyLock(); return; }
   if (cloudState === 'error'){ accessState = 'anon'; applyLock(); return; }
   if (!fbUser){ accessState = cloudState === 'ready' ? 'anon' : 'checking'; applyLock(); return; }
   accessState = 'checking'; applyLock();
@@ -5000,6 +5007,7 @@ function resizeLabel(newKey, mode, anchor){
   toast(`Etiqueta de ${s1.label}`);
 }
 function resizeDialog(){
+  if (miniUI) return miniUI.resize();
   const m = $('#modal'), c = $('#modalCard'), s = SZ();
   const opts = [['100x150','100 × 150'],['100x190','100 × 190'],['c100x100','100 × 100'],['c100x50','100 × 50'],['c80x50','80 × 50'],['c50x25','50 × 25']];
   c.classList.add('wide');
@@ -5374,6 +5382,17 @@ $('#start').addEventListener('click', async e => {
   fontsReady = Promise.race([Promise.all(pre), sleep(3500)]);
   await fontsReady;
 })();
+
+if (MINI) loadScript('/mini/mini.js').then(() => {
+  miniUI = window.MiniStudio({
+    $, esc, ic, toast, ask, sleep, isIOS, MM, INK, PAPER, TPLS, T, R, L, Ci, pos, makeIcon, makeQR, makeBarcode, makePlaceholder, makeImage, applyImageStyle,
+    fileToDataURL, loadImgEl, ensurePdfJs, choosePdfPage, sizeFromKey, templateThumb, applyTemplate, addObj, keepInside,
+    renderLabelCanvas, toThermal, toPortrait, queueSnap, renderProps, openTool, saveFile,
+    canvas:() => canvas, size:() => ({ key:sizeKey, orient, W:W(), H:H(), mm:SZ().h }),
+    start:(key, t) => { sizeFromKey(key); sizeKey = key; sepMode = false; return applyTemplate(t || null, false); },
+    setSize:(key, o) => { sizeFromKey(key); sizeKey = key; orient = o || orient; updateDocSize(); fitZoom(); queueSnap(); renderProps(); }
+  });
+}).catch(e => { console.error(e); toast('No se pudo cargar la página completa. Recargala.'); });
 
 })();
 </script>
