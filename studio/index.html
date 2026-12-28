@@ -3248,7 +3248,8 @@ function exportDialog(mode){
   const intro = direct
     ? `Sale directo por tu TagShip en ${sizeTxt}. Tiene que tener puesto ese rollo.`
     : queueing
-    ? 'La etiqueta se manda a tu compu. La imprimís desde ahí, en Impresiones.'
+    ? fbUser ? 'La etiqueta llega a tu compu, donde está la impresora. Abrí <b>studio.tagship.ar</b> con esta misma cuenta y la imprimís desde <b>Cola de impresión</b>.'
+      : 'Con tu cuenta, la etiqueta llega sola a tu compu y la imprimís desde ahí. También podés compartir el PDF.'
     : printing
     ? `Se abre la ventana de impresión con tu etiqueta en ${sizeTxt}. ${INSTALADORES[sizeKey] && isInstalled() ? `En <b>Destino</b> elegí <b>${INSTALADORES[sizeKey].imp}</b>.` : PRINT_HINT}`
     : sep ? 'Se descarga la fila de 103 × 25 mm con tus dos etiquetas, lista para el rollo doble banda.'
@@ -3269,7 +3270,7 @@ function exportDialog(mode){
     <label class="check"><input type="checkbox" id="exThermal" checked> Optimizar para impresora térmica (blanco y negro puro)</label>
     <div class="modal-actions"><button class="btn ghost" id="exCancel">Cancelar</button>
       <button class="btn btn-send" id="exSend" hidden>${SEND_ICO}Mandar a imprimir</button>
-      <button class="btn ${printing ? 'ghost' : 'primary'}" id="exAlt" ${queueing ? 'hidden' : ''}>${printing ? ic('upload', 'style="transform:rotate(180deg)"') + 'Descargar' : PRINTER_ICO + 'Imprimir'}</button>
+      <button class="btn ${printing ? 'ghost' : 'primary'}" id="exAlt" ${APP && !queueing ? 'hidden' : ''}>${queueing ? (APP ? 'Compartir PDF' : 'Descargar PDF') : printing ? ic('upload', 'style="transform:rotate(180deg)"') + 'Descargar' : PRINTER_ICO + 'Imprimir'}</button>
       <button class="btn primary" id="exGo">${printing ? PRINTER_ICO + 'Imprimir' : ic('upload', 'style="transform:rotate(180deg)"') + 'Descargar'}</button></div>`;
   m.hidden = false;
   if (inst){
@@ -3350,9 +3351,10 @@ function exportDialog(mode){
       $('#exGo').disabled = false; $('#exAlt').disabled = false; $('#exSend').disabled = false;
     }
   };
-  if (queueing) $('#exGo').innerHTML = SEND_ICO + 'Mandar a imprimir';
-  $('#exGo').onclick = () => run(queueing ? 'queue' : printing ? 'print' : 'download');
-  $('#exAlt').onclick = () => run(printing ? 'download' : 'print');
+  if (queueing) $('#exGo').innerHTML = fbUser ? SEND_ICO + 'Mandar a imprimir' : 'Entrar o crear cuenta';
+  if (queueing) $('#exAlt').className = 'btn ghost';
+  $('#exGo').onclick = () => queueing && !fbUser ? (close(), openLogin()) : run(queueing ? 'queue' : printing ? 'print' : 'download');
+  $('#exAlt').onclick = () => run(printing || queueing ? 'download' : 'print');
   $('#exSend').onclick = () => run('queue');
 }
 
@@ -3716,7 +3718,7 @@ $('#zoomFit').onclick = () => fitZoom();
 $('#thermal').onchange = e => $('#labelWrap').classList.toggle('thermal', e.target.checked);
 $('#btnExport').onclick = () => exportDialog('download');
 $('#btnPrint').onclick = () => miniUI ? miniUI.print() : exportDialog('print');
-$('#btnQueue').onclick = () => miniUI ? miniUI.print() : exportDialog(APP || !fbUser ? 'download' : 'queue');
+$('#btnQueue').onclick = () => miniUI ? miniUI.print() : exportDialog('queue');
 function confirmLeave(){
   return new Promise(res => {
     const m = $('#modal'), c = $('#modalCard');
@@ -4869,8 +4871,10 @@ async function pdfToPages(bytes){
 // Sube páginas [{url,w,h}] a la cola. Si no entran en una tarea, las parte en varias.
 // Devuelve 'auto' si sale solo por la TagShip, true si queda en la cola, o false si no se mandó
 async function sendToQueue(name, kind, pages, known){
-  if (!HAS_SERVER){ toast('La cola de impresión funciona en tagstudio.onrender.com'); return false; }
-  if (!fbUser || !fbDb){ toast('Iniciá sesión con Google para usar la cola de impresión.'); return false; }
+  if (!CUENTAS){ toast('La cola de impresión funciona en studio.tagship.ar'); return false; }
+  if (!fbUser || !fbDb){ toast('Entrá a tu cuenta para mandar a imprimir.'); return false; }
+  // sin internet la escritura quedaría esperando sin avisar
+  if (navigator.onLine === false){ toast('Sin internet no se puede mandar a imprimir. Probá cuando vuelva la conexión.'); return false; }
   const chunks = []; let cur = { imgs:[], map:new Map(), pages:[], size:0 };
   for (const p of pages){
     let i = cur.map.get(p.url);
@@ -4894,14 +4898,14 @@ async function sendToQueue(name, kind, pages, known){
   const parts = chunks.length > 1 ? ` (${chunks.length} partes)` : '';
   if (st.auto) lastRoll = { k:rollKey(pages[pages.length - 1]), t:Date.now() };
   agentState('aviso');
-  toast(!st.auto ? `Mandado a imprimir${parts}. Imprimilo desde la compu, en Impresiones.`
+  toast(!st.auto ? `Mandado a imprimir${parts}. Imprimilo desde la compu, en Cola de impresión.`
     : st.prendida ? `Mandado a imprimir${parts}. Sale solo por tu TagShip.`
     : `Mandado${parts}. Tu compu parece apagada: sale solo cuando la prendas.`);
   return st.auto ? 'auto' : true;
 }
 /* Impresión automática: un programita en la compu imprime solo lo que llega a la cola (agente.py) */
 async function agentCall(path){
-  return fetch('/api/agente/' + path, { method:'POST', headers:{ Authorization:'Bearer ' + await fbUser.getIdToken() } });
+  return fetch(API + '/api/agente/' + path, { method:'POST', headers:{ Authorization:'Bearer ' + await fbUser.getIdToken() } });
 }
 // 'estado': { auto, prendida, rollo }. 'aviso': además le avisa a la compu que hay algo para imprimir
 async function agentState(path){

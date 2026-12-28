@@ -99,5 +99,4 @@ if (enEditor) document.addEventListener('DOMContentLoaded', () => {
   $('.st-item[data-sec="guide"] span').textContent = 'Tutoriales';
   const g = $('#guide .full-head'); g.children[0].textContent = 'Tutoriales'; g.children[1].textContent = 'Cómo colocar cada rollo en tu TagShip e imprimir desde la compu, paso a paso.';
   document.querySelectorAll('.drawer .hint').forEach(h => { h.textContent = h.textContent.replace('en este navegador', 'en este celular'); });
-  if (!document.documentElement.classList.contains('mini')) $('#btnQueue').textContent = 'Descargar';
 });
