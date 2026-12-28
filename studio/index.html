@@ -950,9 +950,18 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
   .rail{ overflow-x:auto; scrollbar-width:none; }
   .rail::-webkit-scrollbar{ display:none; }
   .rail button{ flex:1 0 auto; min-width:52px; padding:6px 4px; font-size:10px; }
-  .drawer, .props{ position:fixed; left:0; right:0; bottom:calc(64px + env(safe-area-inset-bottom, 0px)); max-height:56vh; z-index:20;
+  .drawer, .props{ position:fixed; left:0; right:0; bottom:calc(64px + env(safe-area-inset-bottom, 0px)); max-height:var(--hoja, 34vh); overscroll-behavior:contain; z-index:20;
     border:none; border-top:2px solid var(--ink); border-radius:18px 18px 0 0; box-shadow:0 -16px 30px -16px rgba(15,28,61,.4);
-    transform:translateY(calc(100% + 90px)); visibility:hidden; transition:transform .22s ease, visibility .22s; }
+    transform:translateY(calc(100% + 90px)); visibility:hidden; transition:transform .22s ease, visibility .22s, max-height .22s ease; }
+  /* Abre baja, para que se vea la etiqueta; se estira al subirla (ver "Hojas del celular") */
+  .drawer.alta, .props.alta{ --hoja:66vh; }
+  .drawer.tirando, .props.tirando{ transition:none; }
+  .props .p-title, .drawer .drawer-head{ touch-action:none; cursor:grab; }
+  .props .p-title{ padding-top:14px; }
+  .drawer .drawer-head{ position:sticky; top:-18px; background:var(--surface); z-index:2; margin-top:-18px; padding-top:20px; }
+  .props .p-title::before, .drawer .drawer-head::before{ content:""; position:absolute; top:5px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:var(--muted); opacity:.5; }
+  .drawer .hint{ margin-bottom:10px; }
+  .props textarea.field{ min-height:46px; height:46px; }
   .ed.drawer-open .drawer{ transform:none; visibility:visible; }
   body.sheet-open .props{ transform:none; visibility:visible; z-index:21; }
   body.has-sel:not(.sheet-open) .m-edit{ display:inline-flex; }
@@ -2387,6 +2396,49 @@ let touchMoved = false;
 const isMobileUI = () => window.matchMedia('(max-width: 860px)').matches;
 function openSheet(){ document.body.classList.add('sheet-open'); }
 function closeSheet(){ document.body.classList.remove('sheet-open'); }
+
+/* Hojas del celular: las opciones y las herramientas abren bajas. Se estiran al subirlas (del título o
+   deslizando el contenido), y se cierran al bajarlas. */
+for (const hoja of [$('#props'), $('#drawer')]){
+  const cabeza = '.p-title, .drawer-head';
+  let tiro = null, dedo = null;
+  hoja.addEventListener('pointerdown', e => {
+    if (!isMobileUI() || !e.target.closest(cabeza) || e.target.closest('button')) return;
+    tiro = { y:e.clientY, alto:hoja.offsetHeight, mov:0 };
+    hoja.setPointerCapture(e.pointerId);
+  });
+  hoja.addEventListener('pointermove', e => {
+    if (!tiro) return;
+    tiro.mov = tiro.y - e.clientY;
+    if (Math.abs(tiro.mov) < 6) return;
+    hoja.classList.add('tirando');
+    hoja.style.maxHeight = Math.max(60, Math.min(innerHeight * .66, tiro.alto + tiro.mov)) + 'px';
+  });
+  const soltar = e => {
+    if (!tiro) return;
+    const { mov } = tiro; tiro = null;
+    hoja.classList.remove('tirando'); hoja.style.maxHeight = '';
+    if (e.type === 'pointercancel') return;
+    if (Math.abs(mov) < 6) hoja.classList.toggle('alta');
+    else if (mov > 24) hoja.classList.add('alta');
+    else if (mov < -24){
+      if (hoja.classList.contains('alta') && mov > -innerHeight * .4) hoja.classList.remove('alta');
+      else { closeSheet(); document.body.classList.remove('show-label'); $('#ed').classList.remove('drawer-open'); }
+    }
+  };
+  hoja.addEventListener('pointerup', soltar);
+  hoja.addEventListener('pointercancel', soltar);
+  hoja.addEventListener('touchstart', e => { dedo = e.target.closest(cabeza + ', textarea, input') ? null : { x:e.touches[0].clientX, y:e.touches[0].clientY }; }, { passive:true });
+  hoja.addEventListener('touchmove', e => {
+    if (!dedo) return;
+    const sube = dedo.y - e.touches[0].clientY;
+    if (sube > 20 && sube > Math.abs(dedo.x - e.touches[0].clientX)){ hoja.classList.add('alta'); dedo = null; }
+  }, { passive:true });
+  // la próxima vez vuelve a abrir baja
+  const abierta = () => hoja.id === 'drawer' ? $('#ed').classList.contains('drawer-open') : /sheet-open|show-label/.test(document.body.className);
+  const mira = new MutationObserver(() => { if (!abierta()) hoja.classList.remove('alta'); });
+  mira.observe(hoja.id === 'drawer' ? $('#ed') : document.body, { attributes:true, attributeFilter:['class'] });
+}
 
 /* ---- Recortar una imagen subida ---- */
 function cropCanvas(img, r){
