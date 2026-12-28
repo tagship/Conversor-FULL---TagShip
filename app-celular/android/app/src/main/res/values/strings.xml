@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TagStudio</string>
+    <string name="title_activity_main">TagStudio</string>
+    <string name="package_name">ar.tagship.tagstudio</string>
+    <string name="custom_url_scheme">ar.tagship.tagstudio</string>
+</resources>

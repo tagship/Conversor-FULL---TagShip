@@ -1,0 +1,65 @@
+name: TagStudio para Android
+on:
+  push:
+    paths: ["app-celular/**", "studio/index.html", "studio/mini/**", ".github/workflows/app-celular.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: app-celular-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app-celular/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+        working-directory: app-celular
+      - run: npm run armar && npx cap sync android
+        working-directory: app-celular
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: app-celular/android
+      - run: cp app-celular/android/app/build/outputs/apk/debug/app-debug.apk TagStudio-prueba.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: TagStudio-prueba.apk }
+  probar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - name: Permitir KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: ./app-celular/probar.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas }
+  publicar:
+    needs: probar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - run: |
+          gh release view tagstudio-android >/dev/null 2>&1 || gh release create tagstudio-android --prerelease --latest=false --title "TagStudio para Android (prueba)" --notes "Versión de prueba. Todavía no está en Google Play."
+          gh release upload tagstudio-android TagStudio-prueba.apk --clobber

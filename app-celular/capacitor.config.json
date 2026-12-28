@@ -1,0 +1,16 @@
+{
+  "appId": "ar.tagship.tagstudio",
+  "appName": "TagStudio",
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Buscando impresoras…",
+        "cancel": "Cancelar",
+        "availableDevices": "Elegí tu impresora",
+        "noDeviceFound": "No apareció ninguna. Fijate que esté prendida."
+      }
+    }
+  }
+}
