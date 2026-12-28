@@ -512,7 +512,7 @@ const top = document.createElement('div'); top.className = 'mn-top';
 top.innerHTML = `<span class="ts-logo mn-logo">${$('.st-brand .ts-logo').innerHTML}</span><button class="mn-conn" id="mnConn">Conectar la Mini</button>`;
 top.append($('.imp-sw').cloneNode(true));
 const sec = document.createElement('section'); sec.className = 'st-sec mn-sec';
-sec.innerHTML = `<h1 class="mn-h1">¿Qué querés imprimir?</h1><div class="mn-tiles">${ACCIONES.map(([t, d, i], k) => `<button class="mn-tile" data-k="${k}">${svg(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
+sec.innerHTML = `<div class="mn-hero"><div><h1 class="mn-h1">Tu idea, impresa <span class="accent">en segundos.</span></h1><p>Diseñá stickers, precios y notas en el celu o en la compu, y mandalos a tu TagShip Mini por Bluetooth.</p></div><img src="/mini/tagship-mini.webp" alt="TagShip Mini imprimiendo un sticker" width="640" height="582"></div><h2>¿Qué querés imprimir?</h2><div class="mn-tiles">${ACCIONES.map(([t, d, i], k) => `<button class="mn-tile" data-k="${k}">${svg(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
 sec.querySelectorAll('[data-k]').forEach(b => b.onclick = () => ACCIONES[+b.dataset.k][3]());
 const tpl = document.createElement('section'); tpl.className = 'st-sec mn-sec';
 const todas = Object.entries(plantillas).flatMap(([mm, l]) => l.map(t => ({ t, k:clave(+mm), mm:+mm })));
