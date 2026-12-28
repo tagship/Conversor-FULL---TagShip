@@ -12,3 +12,7 @@ cuando cambia el editor.
   versión `tagstudio-android` de Releases.
 
 La app no pide cuenta. Etiquetas Full y Recortar PDF quedan solo en la web, para clientes con número de compra.
+
+## Subir a la App Store
+
+`.github/workflows/subir-iphone.yml` se corre a mano desde main: arma la app, la firma con la cuenta de Apple y la sube a TestFlight. Necesita cuatro secretos del repositorio: `APPLE_KEY_P8` (el contenido del archivo .p8), `APPLE_KEY_ID`, `APPLE_ISSUER_ID` y `APPLE_TEAM_ID`. La clave de App Store Connect tiene que tener rol Admin para que Apple cree el certificado sola. La app es solo para iPhone; en iPad se abre en modo compatible.

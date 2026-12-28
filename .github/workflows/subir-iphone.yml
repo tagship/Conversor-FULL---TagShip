@@ -1,0 +1,50 @@
+# Arma la app de iPhone y la sube a App Store Connect (TestFlight). Se corre a mano desde main.
+# Sin los secretos APPLE_* solo comprueba que la versión para la tienda se arme bien.
+name: Subir TagStudio a la App Store
+on:
+  workflow_dispatch: {}
+  push:
+    paths: [".github/workflows/subir-iphone.yml", "app-celular/ios/App/exportar.plist"]
+permissions:
+  contents: read
+concurrency:
+  group: subir-iphone-${{ github.ref }}
+jobs:
+  subir:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app-celular/package-lock.json }
+      - run: npm ci
+        working-directory: app-celular
+      - run: npm run armar && npx cap sync ios
+        working-directory: app-celular
+      - name: Armar la versión para la tienda
+        run: |
+          xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" -c "Print :CFBundleIdentifier" -c "Print :UIDeviceFamily" \
+            build/App.xcarchive/Products/Applications/App.app/Info.plist
+        working-directory: app-celular/ios/App
+      - name: Firmar y subir
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          CLAVE: ${{ secrets.APPLE_KEY_P8 }}
+          CLAVE_ID: ${{ secrets.APPLE_KEY_ID }}
+          EMISOR: ${{ secrets.APPLE_ISSUER_ID }}
+          EQUIPO: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in CLAVE CLAVE_ID EMISOR EQUIPO; do
+            [ -n "${!v}" ] || { echo "Falta cargar los secretos APPLE_* del repositorio"; exit 1; }
+          done
+          trap 'rm -f "$RUNNER_TEMP/clave.p8"' EXIT
+          (umask 077; printf '%s\n' "$CLAVE" > "$RUNNER_TEMP/clave.p8")
+          /usr/libexec/PlistBuddy -c "Add :teamID string $EQUIPO" exportar.plist
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportOptionsPlist exportar.plist \
+            -exportPath build/salida -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/clave.p8" -authenticationKeyID "$CLAVE_ID" -authenticationKeyIssuerID "$EMISOR"
+        working-directory: app-celular/ios/App
