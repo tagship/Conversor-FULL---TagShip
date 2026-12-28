@@ -4582,6 +4582,18 @@ const LOGIN_ERR = {
   'auth/user-disabled':'Esta cuenta está bloqueada. Escribinos por WhatsApp.'
 };
 const LOGIN_MAL = 'El mail o la contraseña no coinciden. Si antes entrabas con Google, tocá “Olvidé mi contraseña” para crear una.';
+// Manda el mail TagStudio (correos.py). Si el servidor no puede, sale el de Firebase
+async function mandarMail(tipo, correo){
+  let s = 0;
+  try {
+    const h = { 'Content-Type':'application/json' };
+    if (tipo === 'confirmar') h.Authorization = 'Bearer ' + await fbAuth.currentUser.getIdToken();
+    s = (await fetch(API + '/api/cuenta/mail', { method:'POST', headers:h, body:JSON.stringify({ tipo, mail:correo }) })).status;
+  } catch(e){}
+  if (s === 200) return;
+  if (s === 429) throw { code:'auth/too-many-requests' };
+  return tipo === 'confirmar' ? fbAuth.currentUser.sendEmailVerification() : fbAuth.sendPasswordResetEmail(correo);
+}
 function openLogin(modo = 'entrar', mail = ''){
   abrirMenu(false);
   if (!fbAuth){ toast(cloudState === 'error' ? 'No se pudo conectar con las cuentas. Revisá internet y volvé a abrir TagStudio.' : 'Conectando… probá de nuevo en un segundo.'); return; }
@@ -4612,13 +4624,13 @@ function openLogin(modo = 'entrar', mail = ''){
     ok.disabled = true; ok.textContent = 'Un segundo…';
     try {
       if (modo === 'olvide'){
-        await fbAuth.sendPasswordResetEmail(correo).catch(x => { if (x.code !== 'auth/user-not-found') throw x; });
+        await mandarMail('clave', correo).catch(x => { if (x.code !== 'auth/user-not-found') throw x; });
         close(); await ask('Revisá tu mail', `Si ${correo} tiene una cuenta, en unos minutos te llega un link para elegir la contraseña. Fijate también en Spam.`, 'Listo', 'Cerrar');
         return openLogin('entrar', correo);
       }
       if (modo === 'crear'){
         const r = await fbAuth.createUserWithEmailAndPassword(correo, clave);
-        r.user.sendEmailVerification().catch(() => {});
+        mandarMail('confirmar').catch(() => {});
         close(); toast('¡Cuenta creada! Te mandamos un mail para confirmarla.');
       } else {
         await fbAuth.signInWithEmailAndPassword(correo, clave);
@@ -4646,7 +4658,7 @@ function abrirCuenta(){
   on('out', () => { close(); signOut(); });
   on('eye', () => { toggleAcctHidden(); abrirCuenta(); });
   on('borrar', () => { close(); borrarCuenta(); });
-  on('otro', () => fbUser.sendEmailVerification().then(() => toast('Te mandamos otro mail'), e => toast(LOGIN_ERR[e.code] || 'No se pudo mandar. Probá en un rato.')));
+  on('otro', () => mandarMail('confirmar').then(() => toast('Te mandamos otro mail'), e => toast(LOGIN_ERR[e.code] || 'No se pudo mandar. Probá en un rato.')));
   on('ya', async () => {
     try { await fbUser.reload(); fbUser = fbAuth.currentUser; } catch(e){}
     if (mailPendiente()) return toast('Todavía no figura confirmado. Abrí el link del mail y probá de nuevo.');
