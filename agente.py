@@ -21,7 +21,7 @@ import zlib
 import fitz
 from flask import Blueprint, Response, jsonify, request
 
-from cuentas import db, fb_auth, firestore
+from cuentas import ORIGENES_APP, db, fb_auth, firestore
 
 bp = Blueprint("agente", __name__)
 
@@ -189,6 +189,18 @@ def quitar():
     with _candado:
         _de(uid)["aviso"] = True    # así el programita se entera enseguida y se quita
     return jsonify(ok=True)
+
+
+@bp.after_request
+def permitir_app(resp):
+    """La app del celu pregunta si la compu está prendida y avisa que mandó algo."""
+    origen = request.headers.get("Origin", "")
+    if origen in ORIGENES_APP and request.path in ("/api/agente/estado", "/api/agente/aviso"):
+        resp.headers["Access-Control-Allow-Origin"] = origen
+        resp.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Authorization"
+        resp.headers["Vary"] = "Origin"
+    return resp
 
 
 # ---------------- Lo que usa el programita de la compu ----------------
