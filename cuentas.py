@@ -378,6 +378,49 @@ def activar():
     return jsonify(ok=True)
 
 
+# ---------------- Borrar la cuenta (lo piden App Store y Google Play) ----------------
+
+ORIGENES_APP = ("https://localhost", "capacitor://localhost")   # la app de Android y la de iPhone
+
+
+@bp.after_request
+def permitir_app(resp):
+    origen = request.headers.get("Origin", "")
+    if request.path == "/api/cuenta" and origen in ORIGENES_APP:
+        resp.headers["Access-Control-Allow-Origin"] = origen
+        resp.headers["Access-Control-Allow-Methods"] = "DELETE, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Authorization"
+        resp.headers["Vary"] = "Origin"
+    return resp
+
+
+@bp.route("/api/cuenta", methods=["DELETE"])
+def borrar_cuenta():
+    """Borra la cuenta de quien manda el token: sus diseños, su activación y el usuario."""
+    d = db()
+    if not d:
+        return jsonify(error="No se pudo borrar la cuenta. Escribinos por WhatsApp."), 503
+    h = request.headers.get("Authorization", "")
+    try:
+        info = fb_auth.verify_id_token(h[7:] if h.startswith("Bearer ") else "", check_revoked=True)
+    except Exception:
+        return jsonify(error="Tu sesión venció. Volvé a entrar y probá de nuevo."), 401
+    if info.get("estudio"):
+        return jsonify(error="Esta cuenta también se usa en el Estudio de TagShip y no se puede borrar desde acá."), 409
+    uid = info["uid"]
+    try:
+        d.recursive_delete(d.collection("users").document(uid))
+        for a in d.collection("activations").where("uids", "array_contains", uid).stream():
+            a.reference.update({"uids": firestore.ArrayRemove([uid]),
+                                "emails": firestore.ArrayRemove([info.get("email", "")])})
+        d.collection("access").document(uid).delete()
+        fb_auth.delete_user(uid)   # al final: si algo falló antes, puede volver a entrar y reintentar
+    except Exception:
+        traceback.print_exc()
+        return jsonify(error="No se pudo borrar la cuenta. Probá de nuevo en unos minutos."), 502
+    return jsonify(ok=True)
+
+
 # ---------------- Conectar Mercado Libre (una sola vez) ----------------
 
 def _state():

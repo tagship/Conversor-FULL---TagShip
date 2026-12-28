@@ -27,7 +27,7 @@ def reemplazar(texto, viejo, nuevo):
 
 
 def librerias(html):
-    """Cambia cada archivo de jsdelivr por una copia sacada del paquete de npm. Firebase no va: la app no usa cuenta."""
+    """Cambia cada archivo de jsdelivr por una copia sacada del paquete de npm. Firebase va aparte (src/firebase.js)."""
     def local(m):
         paquete, version, ruta = m.groups()
         tgz = bajar(f"https://registry.npmjs.org/{paquete}/-/{paquete}-{version}.tgz")
@@ -90,8 +90,8 @@ def main():
     inicio = (AQUI / "src/inicio.html").read_text(encoding="utf-8")
     (WWW / "index.html").write_text(inicio.replace("LOGO_CLARO", logos[0]).replace("LOGO_OSCURO", logos[1]).replace("MARCA", marca), encoding="utf-8")
     shutil.copy(AQUI / "src/app.css", WWW / "app.css")
-    subprocess.run([str(AQUI / "node_modules/.bin/esbuild"), "src/nativo.js", "--bundle", "--minify", "--target=chrome90,safari15",
-                    "--outfile=www/nativo.js", "--log-level=warning"], cwd=AQUI, check=True)
+    subprocess.run([str(AQUI / "node_modules/.bin/esbuild"), "src/nativo.js", "src/firebase.js", "--bundle", "--minify",
+                    "--target=chrome90,safari15", "--outdir=www", "--log-level=warning"], cwd=AQUI, check=True)
     print("www/ listo:", sum(f.stat().st_size for f in WWW.rglob("*") if f.is_file()) // 1024, "KB")
 
 
