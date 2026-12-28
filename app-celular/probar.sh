@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Prueba corta en el Android simulado de GitHub: instala, abre las dos impresoras y saca capturas
+set -eu
+app=ar.tagship.tagstudio.prueba
+mkdir -p capturas
+foto(){ adb exec-out screencap -p > "capturas/$1.png"; }
+# pantalla más chica: las capturas pesan poco y entran en el registro
+adb shell wm size 540x1200; adb shell wm density 210
+adb install -r TagStudio-prueba.apk
+adb logcat -c
+adb shell am start -W -n "$app/ar.tagship.tagstudio.MainActivity"
+sleep 15; foto 1-inicio
+ancho=540; alto=1200
+adb shell input tap $((ancho / 2)) $((alto * 44 / 100)); sleep 12; foto 2-mini
+adb shell input tap $((ancho * 72 / 100)) $((alto * 14 / 100)); sleep 5; foto 3-conectar
+adb shell input tap $((ancho * 37 / 100)) $((alto * 55 / 100)); sleep 5; foto 4-bluetooth
+adb shell input keyevent BACK; sleep 2
+adb shell input keyevent BACK; sleep 3; foto 5-atras
+adb logcat -d > capturas/registro.txt
+adb shell pidof "$app" > /dev/null || { echo "La app se cerró sola"; grep -A25 'FATAL EXCEPTION' capturas/registro.txt; exit 1; }
+grep -E 'Capacitor|chromium' capturas/registro.txt | tail -60 || true
+# las capturas también van en el registro: se pueden ver sin bajar el archivo
+for f in capturas/*.png; do echo "CAPTURA $f $(base64 -w0 "$f")"; done

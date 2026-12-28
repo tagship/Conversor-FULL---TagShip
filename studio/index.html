@@ -1492,6 +1492,8 @@ const $ = s => document.querySelector(s);
 // Mini Studio (/mini): la misma página, con la interfaz de studio/mini/mini.js para la TagShip Mini. La clase la pone app.py
 const MINI = document.documentElement.classList.contains('mini');
 let miniUI = null;
+// App del celular (app-celular/): esta misma página adentro de la app, sin servidor ni cuenta. Lo pone src/nativo.js
+const APP = window.TagStudioApp || null;
 // Celular o tablet: no tienen la TagShip conectada, así que mandan a la cola de impresión
 const IS_PHONE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
 document.documentElement.classList.add(IS_PHONE ? 'is-phone' : 'is-desktop');
@@ -1637,6 +1639,7 @@ function getDownloads(){
   return downloadsP;
 }
 async function saveFile(blob, filename){
+  if (APP) return APP.guardar(blob, filename);
   const dl = await getDownloads();
   if (dl){
     try { await dl.save({ filename, data: blob }); return 'saved'; }
@@ -3386,12 +3389,12 @@ const localStore = {
   del(id){ return this.run('readwrite', s => s.delete(id)); }
 };
 // Si hay sesión iniciada los diseños van a la cuenta (nube); si no, quedan en este navegador
-const store = {
-  all(){ return fbUser ? cloud.all() : localStore.all(); },
-  get(id){ return fbUser ? cloud.get(id) : localStore.get(id); },
-  put(d){ return fbUser ? cloud.put(d) : localStore.put(d); },
-  del(id){ return fbUser ? cloud.del(id) : localStore.del(id); }
+// Si la cuenta no tiene permiso en la nube (nunca se activó), sigue guardando en el navegador
+const enLaNube = async (op, arg) => {
+  if (fbUser) try { return await cloud[op](arg); } catch(e){ if (e.code !== 'permission-denied') throw e; }
+  return localStore[op](arg);
 };
+const store = { all:() => enLaNube('all'), get:id => enLaNube('get', id), put:d => enLaNube('put', d), del:id => enLaNube('del', id) };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString('es-AR', { day:'numeric', month:'short' }) + ', ' + d.toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' }); };
 function designThumb(){
@@ -3488,7 +3491,7 @@ async function renderMyDesigns(){
   try { list = await store.all(); } catch(e){ sec.hidden = true; return; }
   sec.hidden = !list.length;
   const w = $('#myWhere');
-  if (w) w.textContent = fbUser ? (acctHidden() ? 'Guardados en tu cuenta: los ves en todos tus dispositivos.' : `Guardados en tu cuenta (${mailTxt('Google')}): los ves en todos tus dispositivos.`) : MINI ? 'Se guardan en este aparato, en este navegador.' : 'Se guardan en este navegador. Iniciá sesión con Google para tenerlos en todos tus dispositivos.';
+  if (w) w.textContent = fbUser ? (acctHidden() ? 'Guardados en tu cuenta: los ves en todos tus dispositivos.' : `Guardados en tu cuenta (${mailTxt('Google')}): los ves en todos tus dispositivos.`) : APP ? 'Se guardan en este celular.' : MINI ? 'Se guardan en este aparato, en este navegador.' : 'Se guardan en este navegador. Iniciá sesión con Google para tenerlos en todos tus dispositivos.';
   grid.innerHTML = list.map(d => `<div class="my-card" data-id="${d.id}">
       <button class="my-open" data-act="open" aria-label="Abrir ${esc(d.name)}"><img src="${d.thumb}" alt=""></button>
       <div><div class="my-name">${esc(d.name)}</div><div class="my-meta">${esc(sizeLabel(d.size))} · ${fmtDate(d.updated)}</div></div>
@@ -3669,7 +3672,7 @@ $('#zoomFit').onclick = () => fitZoom();
 $('#thermal').onchange = e => $('#labelWrap').classList.toggle('thermal', e.target.checked);
 $('#btnExport').onclick = () => exportDialog('download');
 $('#btnPrint').onclick = () => miniUI ? miniUI.print() : exportDialog('print');
-$('#btnQueue').onclick = () => miniUI ? miniUI.print() : exportDialog('queue');
+$('#btnQueue').onclick = () => miniUI ? miniUI.print() : exportDialog(APP || !fbUser ? 'download' : 'queue');
 function confirmLeave(){
   return new Promise(res => {
     const m = $('#modal'), c = $('#modalCard');
@@ -3759,7 +3762,7 @@ window.addEventListener('popstate', async () => {
 });
 
 /* ================= Etiquetas Full (conversor) ================= */
-const HAS_SERVER = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent|anthropic/.test(location.hostname);
+const HAS_SERVER = !APP && /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent|anthropic/.test(location.hostname);
 function setupTool(prefix, endpoint, downloadName, queueLabel){
   const dz = $('#dropzone-' + prefix), input = $('#input-' + prefix), fn = $('#filename-' + prefix);
   const btn = $('#btn-' + prefix), pbtn = $('#print-' + prefix), sbtn = $('#send-' + prefix), st = $('#status-' + prefix);
@@ -4413,7 +4416,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pai
 paintThemeButtons();
 {
   const path = location.pathname.replace(/\/$/, '');
-  if (MINI) show('home');
+  if (MINI || APP) show('home');
   else if (location.hash === '#full' || path === '/full') show('full');
   else if (location.hash === '#crop' || path === '/recortar') show('crop');
   else if (location.hash === '#home' || path === '/disenos') show('home');
@@ -4584,10 +4587,13 @@ async function initCloud(){
 
 /* ================= Acceso: cuenta de Google + número de compra ================= */
 // 'checking' mientras carga, 'anon' sin sesión, 'pending' con sesión pero sin activar, 'active' habilitado
-let accessState = HAS_SERVER && !MINI ? 'checking' : 'active';
+// Abierto a todos desde el 28/12/2026 (pedido de Lautaro): la cuenta es opcional y sirve para guardar en la nube.
+// Con false vuelve a pedir cuenta y número de compra
+const ABIERTO = true;
+let accessState = HAS_SERVER && !MINI && !ABIERTO ? 'checking' : 'active';
 const LOCK_ICO = '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 async function refreshAccess(){
-  if (!HAS_SERVER || MINI){ accessState = 'active'; applyLock(); return; }
+  if (!HAS_SERVER || MINI || ABIERTO){ accessState = 'active'; applyLock(); return; }
   if (cloudState === 'error'){ accessState = 'anon'; applyLock(); return; }
   if (!fbUser){ accessState = cloudState === 'ready' ? 'anon' : 'checking'; applyLock(); return; }
   accessState = 'checking'; applyLock();
@@ -4619,7 +4625,7 @@ function applyLock(){
   if (!locked && fbUser && !queueUnsub) startQueue();
   if (locked) stopQueue();
   $$('.st-item[data-sec]').forEach(b => b.classList.toggle('is-locked', locked && b.dataset.sec !== 'start' && b.dataset.sec !== 'guide' && b.dataset.sec !== 'tips'));
-  const gc = $('#guideCta'); if (gc) gc.hidden = !!fbUser || !HAS_SERVER;
+  const gc = $('#guideCta'); if (gc) gc.hidden = ABIERTO || !!fbUser || !HAS_SERVER;
   if (typeof renderTips === 'function') renderTips();
   $$('[data-lock]').forEach(el => { el.hidden = !locked; if (locked) el.innerHTML = lockCardHTML(); });
   renderAccount();
@@ -5356,7 +5362,7 @@ async function renderStartArt(){
 }
 async function renderStart(){
   const first = fbUser && (fbUser.displayName || '').split(' ')[0];
-  $('#startAuth').innerHTML = fbUser ? '' : googleBtn('big');
+  $('#startAuth').innerHTML = ABIERTO ? '<button class="btn primary big" data-go="home">Empezar a diseñar</button>' : fbUser ? '' : googleBtn('big');
   const hello = $('#startHello');
   hello.hidden = !fbUser;
   if (fbUser) hello.innerHTML = `Hola${first && !acctHidden() ? ', ' + esc(first) : ''}. Tus diseños se guardan en tu cuenta de Google.`;

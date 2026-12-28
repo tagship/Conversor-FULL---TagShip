@@ -1,0 +1,22 @@
+{
+  "name": "tagstudio-celular",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TagStudio para Android (y después iPhone): el editor de studio/ con Bluetooth propio",
+  "scripts": {
+    "armar": "python3 armar.py",
+    "sync": "npm run armar && cap sync"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "esbuild": "0.28.2"
+  }
+}

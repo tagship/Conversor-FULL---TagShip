@@ -51,7 +51,7 @@ function conectar(){
     if (!hayBluetooth()){ ayudaSinBluetooth(); res(false); return; }
     const m = $('#modal'), c = $('#modalCard');
     c.innerHTML = `<h2>Conectá tu Mini</h2><p>Prendela y cerrá la app LuckJingle si la tenés abierta: la Mini se conecta con una sola cosa a la vez.</p>
-      <div class="mn-opt"><p>Se abre una lista del navegador. Elegí tu impresora y tocá Vincular.</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button></div>
+      <div class="mn-opt"><p>${window.TagStudioApp ? 'Se abre una lista. Elegí tu impresora.' : 'Se abre una lista del navegador. Elegí tu impresora y tocá Vincular.'}</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button></div>
       <p class="err" id="mnErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" id="mnNo">Cancelar</button></div>`;
     m.hidden = false;
     const fin = v => { m.hidden = true; res(v); };
@@ -489,7 +489,7 @@ const ACCIONES = [
   ['Dibujo a mano', 'Con el dedo o el mouse', '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', async () => { await ed.start(clave(48)); dibujar(); }]
 ];
 const top = document.createElement('div'); top.className = 'mn-top';
-top.innerHTML = '<div class="mn-name">Mini Studio<small>Para tu TagShip Mini</small></div><button class="mn-conn" id="mnConn">Conectar la Mini</button>';
+top.innerHTML = '<div class="mn-name">' + (window.TagStudioApp ? 'TagShip Mini' : 'Mini Studio') + '<small>Para tu TagShip Mini</small></div><button class="mn-conn" id="mnConn">Conectar la Mini</button>';
 const sec = document.createElement('section'); sec.className = 'st-sec mn-sec';
 sec.innerHTML = `<h1 class="mn-h1">¿Qué querés imprimir?</h1><div class="mn-tiles">${ACCIONES.map(([t, d, i], k) => `<button class="mn-tile" data-k="${k}">${svg(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
 sec.querySelectorAll('[data-k]').forEach(b => b.onclick = () => ACCIONES[+b.dataset.k][3]());
