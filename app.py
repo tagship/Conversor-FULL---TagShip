@@ -1,3 +1,4 @@
+import io
 import os
 import uuid
 import traceback
@@ -120,6 +121,12 @@ def mini_archivos(nombre):
     return resp
 
 
+@app.route("/privacidad")
+def privacidad():
+    # Política de privacidad de la web y de la app (la piden App Store y Google Play)
+    return send_from_directory(STUDIO_DIR, "privacidad.html")
+
+
 @app.route("/tips")
 def tips():
     # Tag Tips: preguntas frecuentes (las respuestas se ven con la cuenta activada)
@@ -160,6 +167,14 @@ def full():
     return resp
 
 
+def entregar(ruta, nombre):
+    """Manda el PDF convertido y lo borra: son etiquetas de clientes, no queda copia en el servidor."""
+    with open(ruta, "rb") as f:
+        datos = io.BytesIO(f.read())
+    os.remove(ruta)
+    return send_file(datos, as_attachment=True, download_name=nombre, mimetype="application/pdf")
+
+
 @app.route("/convertir/normales", methods=["POST"])
 def convertir_normales_endpoint():
     archivo = request.files.get("archivo")
@@ -188,12 +203,7 @@ def convertir_normales_endpoint():
         if os.path.exists(entrada_path):
             os.remove(entrada_path)
 
-    return send_file(
-        salida_path,
-        as_attachment=True,
-        download_name="Etiquetas-TagShip.pdf",
-        mimetype="application/pdf",
-    )
+    return entregar(salida_path, "Etiquetas-TagShip.pdf")
 
 
 @app.route("/convertir/full-doble", methods=["POST"])
@@ -224,12 +234,7 @@ def convertir_full_doble_endpoint():
         if os.path.exists(entrada_path):
             os.remove(entrada_path)
 
-    return send_file(
-        salida_path,
-        as_attachment=True,
-        download_name="Etiquetas-Full-Doble-TagShip.pdf",
-        mimetype="application/pdf",
-    )
+    return entregar(salida_path, "Etiquetas-Full-Doble-TagShip.pdf")
 
 
 @app.route("/convertir/full-simple", methods=["POST"])
@@ -259,12 +264,7 @@ def convertir_full_simple_endpoint():
         if os.path.exists(entrada_path):
             os.remove(entrada_path)
 
-    return send_file(
-        salida_path,
-        as_attachment=True,
-        download_name="Etiquetas-Full-Simple-TagShip.pdf",
-        mimetype="application/pdf",
-    )
+    return entregar(salida_path, "Etiquetas-Full-Simple-TagShip.pdf")
 
 
 @app.route("/convertir/full-6x4", methods=["POST"])
@@ -294,12 +294,7 @@ def convertir_full_6x4_endpoint():
         if os.path.exists(entrada_path):
             os.remove(entrada_path)
 
-    return send_file(
-        salida_path,
-        as_attachment=True,
-        download_name="Etiquetas-Full-6x4-TagShip.pdf",
-        mimetype="application/pdf",
-    )
+    return entregar(salida_path, "Etiquetas-Full-6x4-TagShip.pdf")
 
 
 @app.route("/convertir/normales-10", methods=["POST"])
@@ -329,12 +324,7 @@ def convertir_normales10_endpoint():
         if os.path.exists(entrada_path):
             os.remove(entrada_path)
 
-    return send_file(
-        salida_path,
-        as_attachment=True,
-        download_name="Etiquetas-Full-10xhoja-TagShip.pdf",
-        mimetype="application/pdf",
-    )
+    return entregar(salida_path, "Etiquetas-Full-10xhoja-TagShip.pdf")
 
 
 if __name__ == "__main__":
