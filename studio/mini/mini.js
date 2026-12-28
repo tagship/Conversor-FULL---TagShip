@@ -23,11 +23,15 @@ const esperarOK = ms => new Promise(res => {
   const t = setTimeout(() => { mini.ok = null; res(false); }, ms);
   mini.ok = () => { clearTimeout(t); mini.ok = null; res(true); };
 });
+// Códigos completos: Bluefy (iPhone) rechaza los cortos (0xff00) y ni siquiera abre la lista
+const uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
+// Bluefy a veces tira un número o un texto en vez de un Error
+const textoError = e => e && e.message ? (e.name ? e.name + ': ' : '') + e.message : typeof e === 'object' ? JSON.stringify(e) : String(e);
 const perdida = () => { mini.enviar = null; avisarConexion(); };
 
 async function engancharBluetooth(d){
-  const srv = await d.gatt.connect(), s = await srv.getPrimaryService(0xff00);
-  const avisos = await s.getCharacteristic(0xff01), w = await s.getCharacteristic(0xff02);
+  const srv = await d.gatt.connect(), s = await srv.getPrimaryService(uuid('ff00'));
+  const avisos = await s.getCharacteristic(uuid('ff01')), w = await s.getCharacteristic(uuid('ff02'));
   await avisos.startNotifications();
   avisos.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; recibido(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
   mini.enviar = b => w.writeValueWithResponse ? w.writeValueWithResponse(b) : w.writeValue(b);
@@ -35,7 +39,7 @@ async function engancharBluetooth(d){
   avisarConexion();
 }
 async function conectarBluetooth(){
-  const d = await navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[0xff00] });
+  const d = await navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[uuid('ff00')] });
   if (d !== mini.dispositivo) d.addEventListener('gattserverdisconnected', perdida);
   await engancharBluetooth(d);
 }
@@ -72,7 +76,7 @@ function conectar(){
       catch(e){
         if (e && e.name === 'NotFoundError' && /cancel|chooser|No port/i.test(e.message || '')) return;
         console.error(e);
-        if ($('#mnErr')) $('#mnErr').textContent = 'No se pudo conectar. Fijate que esté prendida y que sea la Mini la que elegiste, y probá de nuevo.';
+        if ($('#mnErr')) $('#mnErr').textContent = 'No se pudo conectar. Fijate que esté prendida y que sea la Mini la que elegiste, y probá de nuevo.' + (ed.isIOS() ? ' Si no apareció ninguna lista, revisá en Ajustes → Bluefy que Bluetooth esté permitido.' : '') + ' (Detalle: ' + textoError(e) + ')';
       }
     };
     $('#mnBle').onclick = probar(conectarBluetooth); $('#mnUsb').onclick = probar(conectarCable);
@@ -116,6 +120,9 @@ function armarTira(filas, o){
 }
 
 /* ---- Mandar a la impresora ---- */
+// Formas de volver el papel atrás antes de imprimir, para achicar el margen de arriba (en prueba: /mini?prueba=margen).
+// Son 3 mm como mucho: si vuelve más que la distancia entre el cabezal y el corte, imprime fuera del papel.
+const RETROCESOS = { 2:[0x1b, 0x4b, 24], 3:[0x1f, 0x11, 0x11, 24], 4:[0x1f, 0x11, 0x51], 5:[0x1b, 0x6a, 24] };
 const BLOQUE = 1000;   // renglones por bloque: se puede cancelar entre uno y otro
 async function imprimirTira(tira, o, avance){
   const pausa = o.rapido ? 8 : 35;
@@ -127,6 +134,7 @@ async function imprimirTira(tira, o, avance){
   const okD = esperarOK(1500);
   await mandar(Uint8Array.of(0x10, 0xff, 0x10, 0, o.densidad));
   await okD;
+  if (RETROCESOS[o.retroceso]) await mandar(Uint8Array.from(RETROCESOS[o.retroceso]));
   let confirmo = true, hechas = 0;
   while (hechas < tira.length && !o.cancelado){
     const parte = tira.slice(hechas, hechas + BLOQUE), h = parte.length;
@@ -146,7 +154,7 @@ async function imprimirTira(tira, o, avance){
 
 /* ================= Ventana de impresión ================= */
 const PREF = 'tagship-mini-impresion-v1';
-const pref = Object.assign({ densidad:1, margen:5, separacion:2, lineaCorte:false, recortar:false, rapido:false }, (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch(e){ return {}; } })());
+const pref = Object.assign({ densidad:1, margen:5, separacion:2, lineaCorte:false, recortar:false, rapido:false, retroceso:0 }, (() => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch(e){ return {}; } })());
 const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch(e){} };
 
 function dibujoActual(){ return ed.toPortrait(ed.toThermal(ed.renderLabelCanvas())); }
@@ -201,8 +209,8 @@ function imprimir(){
   };
   pintar();
 }
-async function conProgreso(tira){
-  const m = $('#modal'), c = $('#modalCard'), o = Object.assign({}, pref, { cancelado:false });
+async function conProgreso(tira, extra){
+  const m = $('#modal'), c = $('#modalCard'), o = Object.assign({}, pref, { cancelado:false }, extra);
   c.innerHTML = `<h2>Imprimiendo</h2><p id="mnTxt">No cierres esta página hasta que termine.</p><div class="mn-bar"><i id="mnBar"></i></div>
     <div class="modal-actions"><button class="btn ghost" id="mnStop">Frenar</button></div>`;
   m.hidden = false; m.onclick = null;
@@ -220,12 +228,38 @@ async function conProgreso(tira){
   if (luz) luz.release().catch(() => {});
 }
 
+/* ---- Prueba del margen de arriba (/mini?prueba=margen) ---- */
+// Un cuadro negro de 1 cm con el número en blanco, que arranca en el primer renglón
+function cuadroDePrueba(n){
+  const cv = document.createElement('canvas'); cv.width = PUNTOS; cv.height = 80;
+  const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, PUNTOS, 80);
+  x.fillStyle = '#fff'; x.font = '900 60px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, PUNTOS / 2, 42);
+  return aRenglones(cv);
+}
+function pruebaMargen(){
+  const m = $('#modal'), c = $('#modalCard');
+  c.innerHTML = `<h2>Prueba del margen de arriba</h2><p>Tocá del 1 al 5, en orden, y cortá el papel después de cada uno. El 1 es como sale ahora. Si alguno sale raro o no responde, apagá y prendé la Mini y seguí con el siguiente.</p>
+    <div class="row" id="mnPru">${[1, 2, 3, 4, 5].map(n => `<button class="btn ghost" data-n="${n}">${n}</button>`).join('')}</div>
+    <p style="margin-top:14px">¿Cuál dejó menos margen arriba y salió entero? Queda puesto en este aparato.</p>
+    <div class="seg" id="mnEli">${[1, 2, 3, 4, 5].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>
+    <div class="modal-actions"><button class="btn primary" id="mnNo">Listo</button></div>`;
+  m.hidden = false; m.onclick = null;
+  const marcar = () => c.querySelectorAll('#mnEli button').forEach(b => b.classList.toggle('on', +b.dataset.n === (pref.retroceso || 1)));
+  c.querySelectorAll('#mnEli button').forEach(b => b.onclick = () => { pref.retroceso = +b.dataset.n === 1 ? 0 : +b.dataset.n; guardarPref(); marcar(); });
+  c.querySelectorAll('#mnPru button').forEach(b => b.onclick = async () => {
+    const n = +b.dataset.n;
+    if (await asegurarConexion()) await conProgreso(cuadroDePrueba(n), { retroceso:n, margen:5 });
+    pruebaMargen();
+  });
+  $('#mnNo').onclick = () => { m.hidden = true; };
+  marcar();
+}
+
 /* ---- iPhone y navegadores sin Bluetooth ---- */
 function ayudaSinBluetooth(tira){
   const m = $('#modal'), c = $('#modalCard'), ios = ed.isIOS();
   c.innerHTML = ios ? `<h2>Imprimir desde iPhone</h2><p>Safari no trae Bluetooth para páginas. Elegí una de estas formas:</p>
-      <div class="mn-opt"><b>Agregarle Bluetooth a Safari</b><p>Bajá la extensión gratis beacio, activala en Ajustes → Apps → Safari → Extensiones, permitila en esta página y volvé a abrirla.</p><a class="btn primary" href="https://apps.apple.com/app/id6761301368" target="_blank" rel="noopener">Bajar beacio</a></div>
-      <div class="mn-opt"><b>Usar el navegador Bluefy</b><p>Es gratis y ya trae Bluetooth. Abrí esta misma dirección desde ahí. Los diseños que guardaste en Safari no pasan solos.</p><div class="row"><a class="btn ghost" href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener">Bajar Bluefy</a><button class="btn ghost" id="mnLink">Copiar dirección</button></div></div>
+      <div class="mn-opt"><b>Usar el navegador Bluefy</b><p>Es gratis y ya trae Bluetooth. Abrí esta misma dirección desde ahí y, cuando pregunte, permitile usar Bluetooth. Los diseños que guardaste en Safari no pasan solos.</p><div class="row"><a class="btn ghost" href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener">Bajar Bluefy</a><button class="btn ghost" id="mnLink">Copiar dirección</button></div></div>
       ${tira ? `<div class="mn-opt"><b>Imprimir con LuckJingle</b><p>Guardá el diseño como imagen e imprimila desde la app de siempre.</p><button class="btn ghost" id="mnImg">Guardar imagen</button></div>` : ''}
       <div class="modal-actions"><button class="btn ghost" id="mnNo">Cerrar</button></div>`
     : `<h2>Este navegador no puede imprimir</h2><p>Para conectarse con la Mini hace falta Chrome o Edge, en una computadora o en un Android. Abrí esta misma dirección desde ahí.</p>
@@ -432,6 +466,7 @@ $('#rail').insertBefore(rb, document.querySelector('#rail [data-tool="layers"]')
 $('#btnInsertPdf').hidden = true;
 (async () => { for (let i = 0; i < todas.length; i++){ try { const u = await ed.templateThumb(todas[i].t, todas[i].k); tpl.querySelector(`[data-i="${i}"] span`).innerHTML = `<img src="${u}" alt="">`; } catch(e){ console.error(e); } } })();
 // Le pide al navegador que no borre los diseños guardados cuando le falta espacio
+if (new URLSearchParams(location.search).get('prueba') === 'margen') pruebaMargen();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 return { print:imprimir, resize:cambiarLargo, stopDrawing:dejarDeDibujar };
