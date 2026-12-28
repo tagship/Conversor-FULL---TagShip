@@ -1,4 +1,4 @@
-/* Mini Studio: pantalla de inicio, plantillas e impresión directa para la TagShip Mini.
+/* TagStudio para la Mini: pantalla de inicio, plantillas e impresión directa para la TagShip Mini.
    El editor es el de TagStudio (studio/index.html), que le pasa sus funciones en "ed". */
 window.MiniStudio = function(ed){
 "use strict";
@@ -509,7 +509,8 @@ const ACCIONES = [
   ['Dibujo a mano', 'Con el dedo o el mouse', '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', async () => { await ed.start(clave(48)); dibujar(); }]
 ];
 const top = document.createElement('div'); top.className = 'mn-top';
-top.innerHTML = '<div class="mn-name">' + (window.TagStudioApp ? 'TagShip Mini' : 'Mini Studio') + '<small>Para tu TagShip Mini</small></div><button class="mn-conn" id="mnConn">Conectar la Mini</button>';
+top.innerHTML = `<span class="ts-logo mn-logo">${$('.st-brand .ts-logo').innerHTML}</span><button class="mn-conn" id="mnConn">Conectar la Mini</button>`;
+top.append($('.imp-sw').cloneNode(true));
 const sec = document.createElement('section'); sec.className = 'st-sec mn-sec';
 sec.innerHTML = `<h1 class="mn-h1">¿Qué querés imprimir?</h1><div class="mn-tiles">${ACCIONES.map(([t, d, i], k) => `<button class="mn-tile" data-k="${k}">${svg(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
 sec.querySelectorAll('[data-k]').forEach(b => b.onclick = () => ACCIONES[+b.dataset.k][3]());

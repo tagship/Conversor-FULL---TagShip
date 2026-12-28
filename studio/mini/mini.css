@@ -1,11 +1,15 @@
-/* Mini Studio: lo que cambia respecto de TagStudio */
+/* TagStudio para la Mini: lo que cambia respecto de la TagShip I */
+/* Hasta que carga mini.js no se muestra nada, si no se ve un instante la pantalla de la TagShip I */
+.mini:not(.listo) #studio{ visibility:hidden; }
+.mini:not(.listo) body::before{ content:""; position:fixed; left:50%; top:42%; width:34px; height:34px; margin:-17px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--blue); animation:mn-gira .8s linear infinite; }
+@keyframes mn-gira{ to{ transform:rotate(360deg); } }
 .mini .st-nav, .mini #home > .full-head, .mini #home > .tutorial, .mini #home > .st-sec:not(#myDesigns):not(.mn-sec),
 .mini .ed-top .ts-word, .mini #exAlt, .mini #dualBar { display:none !important; }
 .mini .studio{ grid-template-columns:minmax(0,1fr); }
 .mini .st-main{ width:100%; max-width:1040px; margin:0 auto; padding-top:18px; }
-.mn-top{ display:flex; align-items:center; gap:12px; padding-right:48px; margin-bottom:28px; }
-.mn-name{ font:800 22px/1 "Poppins",sans-serif; letter-spacing:-.02em; flex:1; }
-.mn-name small{ display:block; font:500 12.5px/1.3 "Inter",sans-serif; letter-spacing:0; color:var(--muted); margin-top:4px; }
+.mn-top{ display:flex; align-items:center; gap:14px; padding-right:48px; margin-bottom:28px; }
+.mn-logo img{ height:54px; }
+.mn-top .imp-sw{ order:-1; } .mn-top .mn-logo{ order:-2; margin-right:0; } .mn-top .mn-conn{ margin-left:auto; }
 .mn-conn{ display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:999px; background:var(--surface); padding:9px 14px; font-weight:600; font-size:13.5px; }
 .mn-conn::before{ content:""; width:9px; height:9px; border-radius:50%; background:#B4BBC9; }
 .mn-conn.on::before{ background:#1FA35B; }
@@ -35,7 +39,8 @@
 .mn-draw button[data-w] i{ border-radius:50%; background:var(--ink); } .mn-draw button.on{ background:var(--blue-soft); }
 @media (max-width:860px){
   .mn-tiles{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .mn-tile{ padding:13px; }
-  .mn-top{ gap:8px; margin-bottom:22px; padding-right:44px; } .mn-name{ font-size:19px; } .mn-name small{ display:none; }
+  .mn-top{ flex-wrap:wrap; gap:12px 8px; margin-bottom:22px; padding-right:0; } .mn-logo img{ height:46px; } .mn-top .mn-conn{ margin-right:44px; }
+  .mn-top .imp-sw{ order:1; flex:1 0 100%; }
   .mn-conn{ padding:8px 11px; font-size:12.5px; } .mn-tpls{ columns:2; }
 }
 .mini a.btn{ text-decoration:none; }
