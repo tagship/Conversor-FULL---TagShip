@@ -11,10 +11,13 @@ adb shell settings put global hide_error_dialogs 1
 adb install -r TagStudio-prueba.apk
 adb logcat -c
 adb shell am start -W -n "$app/ar.tagship.tagstudio.MainActivity"
-sleep 15; foto 1-inicio
+sleep 15
 ancho=540; alto=1200
+# si igual apareció el aviso de que se colgó la pantalla de inicio de Android, "Wait" lo saca
+if adb shell dumpsys window | grep -q 'Application Not Responding'; then adb shell input tap $((ancho * 55 / 100)) $((alto * 61 / 100)); sleep 3; fi
+foto 1-inicio
 adb shell input tap $((ancho / 2)) $((alto * 44 / 100)); sleep 12; foto 2-mini
-adb shell input tap $((ancho * 72 / 100)) $((alto * 8 / 100)); sleep 5; foto 3-conectar
+adb shell input tap $((ancho * 26 / 100)) $((alto * 37 / 100)); sleep 5; foto 3-conectar
 adb shell input tap $((ancho * 37 / 100)) $((alto * 55 / 100)); sleep 5; foto 4-bluetooth
 adb shell input keyevent BACK; sleep 2
 adb shell input keyevent BACK; sleep 3; foto 5-atras

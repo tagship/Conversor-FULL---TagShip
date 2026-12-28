@@ -508,18 +508,16 @@ const ACCIONES = [
   ['PDF', 'Una página, sin los márgenes', '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', pdf],
   ['Dibujo a mano', 'Con el dedo o el mouse', '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', async () => { await ed.start(clave(48)); dibujar(); }]
 ];
-const top = document.createElement('div'); top.className = 'mn-top';
-top.innerHTML = `<span class="ts-logo mn-logo">${$('.st-brand .ts-logo').innerHTML}</span><button class="mn-conn" id="mnConn">Conectar la Mini</button>`;
-top.append($('.imp-sw').cloneNode(true));
 const sec = document.createElement('section'); sec.className = 'st-sec mn-sec';
-sec.innerHTML = `<div class="mn-hero"><div><h1 class="mn-h1">Tu idea, impresa <span class="accent">en segundos.</span></h1><p>Diseñá stickers, precios y notas en el celu o en la compu, y mandalos a tu TagShip Mini por Bluetooth.</p></div><img src="/mini/tagship-mini.webp" alt="TagShip Mini imprimiendo un sticker" width="640" height="582"></div><h2>¿Qué querés imprimir?</h2><div class="mn-tiles">${ACCIONES.map(([t, d, i], k) => `<button class="mn-tile" data-k="${k}">${svg(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
+sec.innerHTML = `<h2>¿Qué querés imprimir?</h2><div class="mn-tiles">${ACCIONES.map(([t, d, i], k) => `<button class="mn-tile" data-k="${k}">${svg(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>`;
 sec.querySelectorAll('[data-k]').forEach(b => b.onclick = () => ACCIONES[+b.dataset.k][3]());
 const tpl = document.createElement('section'); tpl.className = 'st-sec mn-sec';
 const todas = Object.entries(plantillas).flatMap(([mm, l]) => l.map(t => ({ t, k:clave(+mm), mm:+mm })));
 tpl.innerHTML = `<h2>Plantillas</h2><div class="mn-tpls">${todas.map(({ t, mm }, i) => `<button class="mn-tpl" data-i="${i}"><span style="aspect-ratio:${ANCHO}/${mm}"><i class="thumb-loading"></i></span><b>${esc(t.name)}</b></button>`).join('')}</div>`;
 tpl.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const x = todas[+b.dataset.i]; ed.start(x.k, x.t); });
 const home = $('#home');
-home.prepend(top, sec); home.append(tpl);
+home.insertBefore(sec, $('#myDesigns')); home.insertBefore(tpl, $('#pie'));
+$('#heroCta').insertAdjacentHTML('afterbegin', '<button class="mn-conn" id="mnConn">Conectar la Mini</button>');
 $('#mnConn').onclick = async () => { if (!mini.enviar){ await conectar(); return; } toast('La Mini ya está conectada'); };
 $('#btnQueue').innerHTML = $('#btnPrint').innerHTML;
 const rb = document.createElement('button'); rb.id = 'mnDrawBtn'; rb.innerHTML = svg(ACCIONES[5][2]) + 'Dibujar'; rb.onclick = dibujar;

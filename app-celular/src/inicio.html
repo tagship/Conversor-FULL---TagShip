@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TagStudio</title>
 <script>
-// La próxima vez entra directo a la impresora que eligió. Se cambia con el selector de arriba (nativo.js)
+// La próxima vez entra directo a la impresora que eligió. Se cambia desde el menú, en "Mi impresora"
 try { var i = localStorage.getItem('app-impresora'); if (/^(tagship|mini)$/.test(i)) location.replace('/' + i + '.html'); } catch(e){}
 try { var t = localStorage.getItem('tagship-theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch(e){}
 </script>
@@ -18,27 +18,30 @@ try { var t = localStorage.getItem('tagship-theme'); if (t === 'dark' || t === '
 body{ margin:0; min-height:100dvh; background:var(--bg); color:var(--ink); font:400 15px/1.45 "Inter",system-ui,sans-serif;
   padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(28px + env(safe-area-inset-bottom,0px)); }
 main{ max-width:460px; margin:0 auto; }
-.logo{ height:58px; display:block; margin-bottom:32px; } .oscuro{ display:none; }
+.cabeza{ display:flex; align-items:flex-end; gap:10px; margin-bottom:32px; font-size:12px; color:var(--muted); } .cabeza > span{ display:flex; align-items:center; gap:6px; margin-bottom:4px; } .brand img{ height:15px; display:block; }
+.logo{ height:58px; display:block; } .oscuro{ display:none; }
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .claro{ display:none; } :root:not([data-theme="light"]) .oscuro{ display:block; } }
 :root[data-theme="dark"] .claro{ display:none; } :root[data-theme="dark"] .oscuro{ display:block; }
 h1{ font:800 28px/1.12 "Poppins",sans-serif; letter-spacing:-.02em; margin:0 0 20px; }
 button{ display:grid; grid-template-columns:72px 1fr; gap:16px; align-items:center; width:100%; text-align:left; font:inherit; color:inherit;
   background:var(--surface); border:1.5px solid var(--line); border-radius:16px; padding:18px 16px; margin-bottom:12px; cursor:pointer; }
 button:active, button:focus-visible{ border-color:var(--blue); background:var(--blue-soft); outline:none; }
-button svg{ width:72px; height:72px; fill:none; stroke:var(--blue); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+button img{ width:72px; height:60px; object-fit:contain; }
 b{ display:block; font:700 18px/1.2 "Poppins",sans-serif; margin-bottom:4px; } small{ font-size:13.5px; color:var(--muted); display:block; }
-.priv{ display:block; text-align:center; margin-top:20px; padding:12px; font-size:13.5px; color:var(--muted); }
+.sin{ text-align:center; margin:22px 0 0; font-size:14px; color:var(--muted); } .sin a{ color:var(--blue); font-weight:600; text-decoration:none; }
+.priv{ display:block; text-align:center; margin-top:6px; padding:12px; font-size:13.5px; color:var(--muted); }
 </style>
 <script src="/nativo.js"></script>
 </head>
 <body>
 <main>
-  <img class="logo claro" src="LOGO_CLARO" alt="TagStudio"><img class="logo oscuro" src="LOGO_OSCURO" alt="TagStudio">
+  <div class="cabeza"><img class="logo claro" src="LOGO_CLARO" alt="TagStudio"><img class="logo oscuro" src="LOGO_OSCURO" alt="TagStudio"><span>por MARCA</span></div>
   <h1>¿Qué impresora tenés?</h1>
-  <button data-i="tagship"><svg viewBox="0 0 72 72" aria-hidden="true"><rect x="8" y="28" width="56" height="30" rx="6"/><path d="M18 28V10h36v18M25 17h22M25 22h13M16 48h40"/></svg>
-    <span><b>TagShip I</b><small>Etiquetas de hasta 100 × 150 mm. Diseñás acá y mandás el PDF a tu compu para imprimir.</small></span></button>
-  <button data-i="mini"><svg viewBox="0 0 72 72" aria-hidden="true"><rect x="14" y="26" width="44" height="36" rx="9"/><path d="M23 26V9l4 3 4.500-3 4.500 3 4.500-3 4.500 3 4.500-3v17M30 18h12"/><circle cx="36" cy="46" r="4"/></svg>
+  <button data-i="tagship"><img src="/mini/tagship-i-chica.webp" alt="">
+    <span><b>TagShip I</b><small>Etiquetas de envío y de producto. Diseñás acá y mandás el PDF a tu compu para imprimir.</small></span></button>
+  <button data-i="mini"><img src="/mini/tagship-mini-chica.webp" alt="">
     <span><b>TagShip Mini</b><small>Stickers en rollo continuo. Imprimís directo por Bluetooth.</small></span></button>
+  <p class="sin">¿Todavía ninguna? <a href="https://www.mercadolibre.com.ar/pagina/tagship" target="_blank" rel="noopener">Conocé las TagShip</a></p>
   <a class="priv" href="https://studio.tagship.ar/privacidad" target="_blank" rel="noopener">Política de privacidad</a>
 </main>
 <script>
