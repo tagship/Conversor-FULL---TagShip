@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Tu cuenta · TagStudio</title>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{ color-scheme:light dark; --blue:#024FEB; --press:#0140C2; --soft:#EEF3FF; --ink:#0D111A; --muted:#5F6775; --line:#E3E6EC; --bg:#F4F6FA; --card:#fff; --red:#C62828; }
+@media (prefers-color-scheme:dark){ :root{ --blue:#2F6BFF; --press:#1E57E6; --soft:#17295C; --ink:#E8EEFF; --muted:#9DABCB; --line:#2B3B66; --bg:#0A1330; --card:#111D41; --red:#FF8A80; } }
+*{ box-sizing:border-box; }
+[hidden]{ display:none !important; }
+body{ margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; padding:28px 18px; background:var(--bg); color:var(--ink); font:400 16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+.marca{ display:flex; align-items:flex-end; gap:8px; color:var(--muted); font-size:13px; }
+.marca img{ display:block; height:64px; } .marca .t{ height:16px; } .marca span{ display:flex; align-items:center; gap:6px; padding-bottom:3px; }
+main{ width:100%; max-width:420px; background:var(--card); border:1px solid var(--line); border-radius:20px; padding:32px 26px; text-align:center; }
+.ico{ width:60px; height:60px; margin:0 auto 18px; border-radius:50%; display:grid; place-items:center; background:var(--soft); color:var(--blue); }
+.ico svg{ width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.gira svg{ animation:g 1s linear infinite; } @keyframes g{ to{ transform:rotate(360deg); } }
+h1{ font-size:24px; line-height:1.2; letter-spacing:-.02em; margin:0 0 8px; } p{ margin:0; color:var(--muted); overflow-wrap:anywhere; }
+form{ margin-top:22px; text-align:left; } label{ display:block; font-size:13px; font-weight:600; }
+input[type=password], input[type=text]{ display:block; width:100%; margin-top:6px; padding:13px 14px; font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:12px; }
+input:focus-visible, .btn:focus-visible{ outline:3px solid var(--blue); outline-offset:2px; }
+.ver{ display:flex; align-items:center; gap:8px; margin:12px 0 0; font-weight:500; color:var(--muted); } .ver input{ width:18px; height:18px; accent-color:var(--blue); }
+.err{ color:var(--red); font-size:14px; margin-top:12px; } .err:empty{ display:none; }
+.btn{ display:block; width:100%; margin-top:22px; padding:14px; border:0; border-radius:12px; background:var(--blue); color:#fff; font-family:inherit; font-size:16px; font-weight:700; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer; }
+.btn:hover{ background:var(--press); } .btn:disabled{ opacity:.6; cursor:default; }
+</style>
+</head>
+<body>
+<div class="marca"><picture><source srcset="/icons/logo-oscuro.png" media="(prefers-color-scheme:dark)"><img src="/icons/logo-claro.png" alt="TagStudio"></picture><span>por <picture><source srcset="/icons/tagship-oscuro.png" media="(prefers-color-scheme:dark)"><img class="t" src="/icons/tagship-claro.png" alt="TagShip"></picture></span></div>
+<main aria-live="polite">
+  <div class="ico gira" id="ico"></div>
+  <h1 id="tit">Un segundo…</h1>
+  <p id="txt"></p>
+  <form id="form" hidden>
+    <input type="text" name="username" autocomplete="username" hidden>
+    <label>Contraseña nueva<input type="password" name="clave" autocomplete="new-password" placeholder="Mínimo 6 letras o números"></label>
+    <label class="ver"><input type="checkbox" id="ver">Mostrar la contraseña</label>
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn" type="submit">Guardar contraseña</button>
+  </form>
+  <a class="btn" id="ir" href="/" hidden>Abrir TagStudio</a>
+</main>
+<script>
+// Los códigos de los mails se resuelven contra Firebase Auth, sin cargar toda la librería.
+// La clave es la misma de studio/index.html (FB_CONFIG) y es pública.
+const KEY = 'AIzaSyAd_u7A_VyXBOBUhW5PbHRAFPdIrWAsWAw', AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), modo = q.get('mode'), codigo = q.get('oobCode');
+const ICO = {
+  espera:'<path d="M12 3a9 9 0 1 0 9 9"/>', listo:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clave:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', mal:'<path d="M12 7v6M12 17h.01"/>'
+};
+function mostrar(ico, tit, txt, ir){
+  $('ico').className = 'ico' + (ico === 'espera' ? ' gira' : '');
+  $('ico').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[ico] + '</svg>';
+  $('tit').textContent = tit; $('txt').textContent = txt || ''; $('ir').hidden = !ir;
+}
+async function pedir(accion, datos){
+  let r;
+  try { r = await fetch(AUTH + accion + '?key=' + KEY, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(datos) }); }
+  catch(e){ throw new Error('RED'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error && d.error.message || 'ERROR');
+  return d;
+}
+const vencio = e => /OOB_CODE|USER_NOT_FOUND/.test(e.message);
+function falla(e){
+  $('form').hidden = true;
+  if (!vencio(e) && codigo) return mostrar('mal', 'No se pudo', e.message === 'RED' ? 'No hay conexión. Revisá internet y volvé a abrir el link del mail.' : 'Volvé a abrir el link del mail en un rato.');
+  mostrar('mal', 'Este link ya no sirve', modo === 'resetPassword' ? 'Se usa una sola vez y vence. En TagStudio tocá “Olvidé mi contraseña” y te mandamos otro.'
+    : 'Se usa una sola vez y vence. Si ya habías confirmado tu mail, está todo bien. Si no, pedí otro desde “Mi cuenta” en TagStudio.', true);
+}
+async function empezar(){
+  mostrar('espera', 'Un segundo…');
+  try {
+    if (!codigo) throw new Error('OOB_CODE');
+    if (modo === 'resetPassword'){
+      const d = await pedir('resetPassword', { oobCode:codigo });
+      $('form').username.value = d.email || '';
+      mostrar('clave', 'Elegí tu contraseña', d.email ? 'Para la cuenta ' + d.email : '');
+      $('form').hidden = false; $('form').clave.focus();
+      return;
+    }
+    await pedir('update', { oobCode:codigo });
+    if (modo === 'verifyEmail') mostrar('listo', '¡Mail confirmado!', 'Tu cuenta de TagStudio ya está lista. Podés cerrar esta página y volver a la app, o seguir acá.', true);
+    else mostrar('listo', '¡Listo!', 'El cambio en tu cuenta de TagStudio ya está hecho.', true);
+  } catch(e){ falla(e); }
+}
+$('ver').onchange = e => { $('form').clave.type = e.target.checked ? 'text' : 'password'; };
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('button'), clave = f.clave.value;
+  $('err').textContent = '';
+  if (clave.length < 6){ $('err').textContent = 'La contraseña tiene que tener al menos 6 letras o números.'; return; }
+  b.disabled = true; b.textContent = 'Un segundo…';
+  try {
+    await pedir('resetPassword', { oobCode:codigo, newPassword:clave });
+    f.hidden = true;
+    mostrar('listo', '¡Contraseña guardada!', 'Ya podés entrar con tu mail y la contraseña nueva, en el celu y en la compu.', true);
+  } catch(x){
+    if (vencio(x)) return falla(x);
+    $('err').textContent = x.message === 'RED' ? 'No hay conexión. Revisá internet y probá de nuevo.' : /WEAK_PASSWORD|PASSWORD_DOES_NOT/.test(x.message) ? 'Esa contraseña es muy fácil. Probá con una más larga.' : 'No se pudo guardar. Probá de nuevo en un rato.';
+  }
+  b.disabled = false; b.textContent = 'Guardar contraseña';
+};
+empezar();
+</script>
+</body>
+</html>
