@@ -13,7 +13,9 @@ sleep 15; foto 1-inicio
 ancho=540; alto=1200
 adb shell input tap $((ancho / 2)) $((alto * 44 / 100)); sleep 12; foto 2-mini
 adb shell input tap $((ancho * 72 / 100)) $((alto * 14 / 100)); sleep 5; foto 3-conectar
-adb shell input keyevent BACK; sleep 3; foto 4-atras
+adb shell input tap $((ancho * 37 / 100)) $((alto * 55 / 100)); sleep 5; foto 4-bluetooth
+adb shell input keyevent BACK; sleep 2
+adb shell input keyevent BACK; sleep 3; foto 5-atras
 adb logcat -d > capturas/registro.txt
 adb shell pidof "$app" > /dev/null || { echo "La app se cerró sola"; grep -A25 'FATAL EXCEPTION' capturas/registro.txt; exit 1; }
 grep -E 'Capacitor|chromium' capturas/registro.txt | tail -60 || true
