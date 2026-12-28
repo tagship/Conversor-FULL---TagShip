@@ -18,7 +18,7 @@ concurrency:
 jobs:
   subir:
     runs-on: ${{ inputs.maquina || 'macos-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 90   # la Mac Intel de GitHub tarda más de media hora
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
