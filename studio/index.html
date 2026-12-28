@@ -2178,7 +2178,11 @@ function applyZoom(){
     canvas.__padOverlay = true;
     canvas._renderOverlay = function(ctx){
       const v = this.viewportTransform, dpr = this.getRetinaScaling ? this.getRetinaScaling() : 1;
-      const x = v[4], y = v[5], w = W() * v[0], h = H() * v[0];
+      let x = v[4], y = v[5], w = W() * v[0], h = H() * v[0];
+      if (miniUI){   // rollo continuo: el papel se ve solo hasta donde se imprime
+        const [a, b] = miniUI.zona();
+        if (orient === 'v'){ y += a * v[0]; h = (b - a) * v[0]; } else { x += a * v[0]; w = (b - a) * v[0]; }
+      }
       const onScreen = ctx === this.contextContainer;
       ctx.save();
       ctx.setTransform(onScreen ? dpr : 1, 0, 0, onScreen ? dpr : 1, 0, 0);
