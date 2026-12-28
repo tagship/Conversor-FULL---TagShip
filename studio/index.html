@@ -1519,7 +1519,7 @@ function sizeFromKey(key){
   const w = +m[1], h = +m[2], lanes = +(m[3] || 1), gap = m[4] != null ? +m[4] : 3;
   const sz = { label:`${w} × ${h} mm${lanes === 3 ? ' triple banda' : lanes === 2 ? ' doble banda' : ''}`, w, h, custom:true,
     margin:Math.max(1, Math.min(3, Math.min(w, h) * 0.06)), k:Math.max(0.25, Math.min(1, w / 100, h / 66)), file:`${w}x${h}${lanes > 1 ? '-' + lanes + 'bandas' : ''}` };
-  if (MINI){ sz.rotatable = true; sz.margin = 1; }
+  if (MINI){ sz.rotatable = true; sz.margin = 0; }
   if (lanes > 1) sz.dual = { pageW:+(w * lanes + gap * (lanes - 1)).toFixed(2), gap, lanes };
   SIZES[key] = sz;
   return sz;
@@ -2152,6 +2152,7 @@ function initCanvas(){
 /* ---- Zoom y reglas ---- */
 function fitZoom(){
   const st = $('#stage');
+  if (miniUI){ setZoom(miniUI.zoom(st.clientWidth - (isMobileUI() ? 60 : 220), st.clientHeight - (isMobileUI() ? 120 : 210)), false); return; }
   // deja lugar alrededor para los controles de lo que se agranda más que la etiqueta
   const aw = st.clientWidth - (isMobileUI() ? 60 : 220), ah = st.clientHeight - (isMobileUI() ? 120 : 210);
   setZoom(Math.max(0.3, Math.min(aw / W(), ah / H(), (SZ().dual || SZ().w * SZ().h < 6000) ? 5 : 3)), false);
@@ -2197,6 +2198,7 @@ function applyZoom(){
   wrap.style.borderRadius = Math.max(4, (SZ().dual ? 1.5 : 3) * MM * zoom) + 'px';
   $('#zoomVal').textContent = Math.round(zoom * 100 / 1.5) + '%';
   drawRulers(); drawOverlay();
+  if (miniUI) miniUI.pintarCorte();
   canvas.requestRenderAll();
 }
 function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
@@ -2266,7 +2268,7 @@ function drawOverlay(){
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const cu = cutU() * zoom;
-  if (showMargin){
+  if (showMargin && !MINI){
     const m = SZ().margin * MM * zoom;
     ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(2,79,235,.55)'; ctx.lineWidth = 1;
     if (isSep()){
@@ -2310,7 +2312,7 @@ function drawOverlay(){
 let hist = [], hIdx = -1, restoring = false, snapT = null;
 function queueSnap(){ if (restoring) return; clearTimeout(snapT); snapT = setTimeout(snapshot, 220); }
 function serialize(){
-  return JSON.stringify({ size:sizeKey, orient, sep:isSep(), json: canvas.toJSON(PROPS) });
+  return JSON.stringify({ size:sizeKey, orient, sep:isSep(), corte:miniUI ? miniUI.corte() : undefined, json: canvas.toJSON(PROPS) });
 }
 function snapshot(){
   if (restoring || !canvas) return;
@@ -2331,6 +2333,7 @@ function restore(s){
     if (d.size && sizeFromKey(d.size) && d.size !== sizeKey){ sizeKey = d.size; }
     orient = d.orient || 'v';
     sepMode = !!d.sep;
+    if (miniUI) miniUI.corte(d.corte || 0);
     updateDocSize();
     const fixImgs = arr => (arr || []).forEach(o => {
       if (o.type === 'image' && !o.src && o.origSrc) o.src = o.origSrc;
@@ -2525,11 +2528,11 @@ function addObj(o, select = true){
   if (window.matchMedia('(max-width: 860px)').matches) $('#ed').classList.remove('drawer-open');
   return o;
 }
-function center(o){ pos(o, isSep() ? labelW() / 2 : W() / 2, H() / 2); return o; }
+function center(o){ if (miniUI) return miniUI.ubicar(o); pos(o, isSep() ? labelW() / 2 : W() / 2, H() / 2); return o; }
 
 async function addText(kind){
   let o;
-  const k = K(), w = labelW() * 0.8;
+  const k = K(), w = labelW() * (miniUI && orient === 'v' ? 0.96 : 0.8);
   if (kind === 'h1'){ await loadFont('Poppins', 800); o = T('Tu título', { fontFamily:'Poppins', fontWeight:800, fontSize:46 * k, width:w }); }
   else if (kind === 'h2'){ await loadFont('Poppins', 600); o = T('Tu subtítulo', { fontFamily:'Poppins', fontWeight:600, fontSize:28 * k, width:w }); }
   else if (kind === 'script'){ await loadFont('Caveat', 400); o = T('Con mucho cariño', { fontFamily:'Caveat', fontSize:40 * k, width:w }); }
@@ -2549,6 +2552,7 @@ function addShape(kind){
   else if (kind === 'dash') o = L(0, 0, 260 * k, 0, { strokeWidth:3 * k, strokeDashArray:[14 * k, 10 * k] });
   else if (kind === 'dots') o = L(0, 0, 260 * k, 0, { strokeWidth:5 * k, strokeDashArray:[0.1, 12 * k], strokeLineCap:'round' });
   else if (kind === 'frame'){
+    if (miniUI){ addObj(miniUI.marco(sw)); return; }
     const ins = (SZ().margin + 2) * MM;
     if (cutU()){
       const z = [cutU(), H()];
@@ -2569,7 +2573,7 @@ function addBarcode(d){
   catch(e){ toast(d.format === 'EAN13' ? 'El EAN-13 lleva 12 o 13 números.' : 'Revisá el código: tiene caracteres que no se pueden usar.'); return false; }
 }
 async function addImageSrc(src){
-  try { const o = await makeImage(src, labelW() * 0.6, SZ().dual ? H() * 0.75 : H() * 0.4); addObj(center(o)); }
+  try { const o = miniUI ? await makeImage(src, orient === 'v' ? W() : 4 * H(), orient === 'v' ? 4 * W() : H()) : await makeImage(src, labelW() * 0.6, SZ().dual ? H() * 0.75 : H() * 0.4); addObj(center(o)); }
   catch(e){ toast('No pude abrir esa imagen. Probá con un PNG o JPG.'); }
 }
 async function replaceWithImage(target, src){
@@ -2646,7 +2650,7 @@ function setLocked(o, lock){
 function alignSel(dir){
   const o = active(); if (!o) return;
   const br = o.getBoundingRect(true, true), m = SZ().margin * MM;
-  const z = zoneOf(br.top + br.height / 2), zx = zoneX(br.left + br.width / 2);
+  const z = miniUI && orient === 'v' ? miniUI.zona() : zoneOf(br.top + br.height / 2), zx = miniUI && orient === 'h' ? miniUI.zona() : zoneX(br.left + br.width / 2);
   let dx = 0, dy = 0;
   if (dir === 'L') dx = zx[0] + m - br.left;
   if (dir === 'R') dx = (zx[1] - m) - (br.left + br.width);
@@ -2690,6 +2694,7 @@ function setOrient(v){
   if (v === orient) return;
   orient = v; updateDocSize();
   canvas.discardActiveObject();
+  if (miniUI) miniUI.girar();
   if (!manualZoom) fitZoom(); else applyZoom();
   queueSnap(); renderProps();
 }
@@ -2697,6 +2702,7 @@ function updateDocSize(){
   const s = SZ();
   $('#docSize').textContent = s.rotatable ? `${s.label} · ${orient === 'v' ? 'vertical' : 'horizontal'}`
     : (s.dual && (s.dual.lanes || 2) === 2) ? `${s.label} · ${isSep() ? 'dos diseños' : 'duplicado'}` : s.label;
+  if (miniUI) miniUI.pintarCorte();
   const bar = $('#dualBar');
   if (bar){
     bar.hidden = !(s.dual && (s.dual.lanes || 2) === 2);
@@ -2864,7 +2870,7 @@ function shapeHTML(o){
 function labelHTML(){
   const black = isBlack(canvas.backgroundColor);
   const s = SZ();
-  let sizeInfo = `<p style="margin:0 0 10px;font-weight:600">${s.label}</p>`;
+  let sizeInfo = miniUI ? miniUI.infoLargo() : `<p style="margin:0 0 10px;font-weight:600">${s.label}</p>`;
   if (s.rotatable) sizeInfo += `<div class="seg"><button data-or="v" class="${orient === 'v' ? 'on' : ''}">Vertical</button><button data-or="h" class="${orient === 'h' ? 'on' : ''}">Horizontal</button></div>
       ${orient === 'h' ? '<p class="note" style="margin-top:0">Al descargar la giramos sola para que salga bien en el rollo.</p>' : ''}`;
   if (s.cut) sizeInfo += '<p class="note" style="margin-top:0">Arriba hay un talón de 40 mm que se separa por el troquel, y abajo la etiqueta de 100 × 150 mm. Podés diseñar en las dos partes; dejá los textos lejos de la línea de corte.</p>';
@@ -2873,11 +2879,11 @@ function labelHTML(){
   return `<div class="p-title"><h2>Etiqueta</h2><button class="icon-btn p-close" id="pCloseLbl" aria-label="Cerrar">${ic('close')}</button></div>` +
     sec('Diseño', `<p style="margin:0 0 10px;font-weight:600">${current.id ? esc(current.name) : 'Todavía no está guardado'}</p>
       ${current.id ? `<button class="btn ghost block" id="pSaveCopy">${ic('copy')}Guardar una copia</button>` : `<button class="btn primary block" id="pSaveNew">Guardar en Mis diseños</button>`}`) +
-    sec('Tamaño', sizeInfo + `<button class="btn ghost block" id="pResize">${ic('crop')}Cambiar tamaño</button>`) +
+    sec(MINI ? 'Rollo continuo' : 'Tamaño', sizeInfo + `<button class="btn ghost block" id="pResize">${ic('crop')}${MINI ? 'Definir el largo' : 'Cambiar tamaño'}</button>`) +
     sec('Fondo', `<div class="seg"><button data-bg="w" class="${!black ? 'on' : ''}">Blanco</button><button data-bg="b" class="${black ? 'on' : ''}">Negro</button></div>
       <button class="btn ghost block" id="pInvAll">Invertir colores de todo el diseño</button>
       <p class="note">Un fondo negro gasta más el cabezal y puede oscurecer los bordes. Usalo en partes, no en toda la etiqueta, si podés.</p>`) +
-    sec('Vista', `<label class="check"><input type="checkbox" id="pMargin" ${showMargin ? 'checked' : ''}> Mostrar margen de seguridad (${String(SZ().margin).replace('.', ',')} mm)</label>`) +
+    (MINI ? '' : sec('Vista', `<label class="check"><input type="checkbox" id="pMargin" ${showMargin ? 'checked' : ''}> Mostrar margen de seguridad (${String(SZ().margin).replace('.', ',')} mm)</label>`)) +
     sec('Atajos', `<div class="kbd"><kbd>Doble clic</kbd><span>Editar un texto</span><kbd>Ctrl + Z</kbd><span>Deshacer</span><kbd>Ctrl + D</kbd><span>Duplicar</span><kbd>Ctrl + C / V</kbd><span>Copiar y pegar</span><kbd>Flechas</kbd><span>Mover de a poco (Shift: más)</span><kbd>Supr</kbd><span>Eliminar</span><kbd>Ctrl + rueda</kbd><span>Zoom</span></div>`) +
     sec('', `<button class="btn danger block" id="pClear">${ic('trash')}Vaciar etiqueta</button>`);
 }
@@ -3064,6 +3070,7 @@ function openTool(tool){
 }
 async function fillDrawerTemplates(){
   const box = $('#drawerTpl');
+  if (miniUI) return miniUI.plantillas(box);
   if (box.dataset.size === sizeKey) return;
   const key = sizeKey, list = TPLS[key] || [], sz = SIZES[key];
   if (!list.length){ box.dataset.size = key; box.style.gridTemplateColumns = '1fr'; box.innerHTML = '<p class="note" style="margin-top:0">Este tamaño es personalizado: no tiene plantillas. Arrancás en blanco y armás tu diseño con Texto, Imagen, QR y Formas.</p>'; return; }
@@ -3117,6 +3124,10 @@ function buildDrawerStatic(){
 /* ================= Exportar ================= */
 function labelCanvasEl(mult){
   // recorta solo la etiqueta (sin el espacio de alrededor ni los controles)
+  if (miniUI){   // rollo continuo: solo hasta la línea de corte
+    const [a, b] = miniUI.zona(), l = Math.round((b - a) * zoom), v = orient === 'v';
+    return canvas.toCanvasElement(mult, { left:CP.x + (v ? 0 : a * zoom), top:CP.y + (v ? a * zoom : 0), width:v ? Math.round(W() * zoom) : l, height:v ? l : Math.round(H() * zoom) });
+  }
   return canvas.toCanvasElement(mult, { left:CP.x, top:CP.y, width:Math.round(W() * zoom), height:Math.round(H() * zoom) });
 }
 function renderLabelCanvas(){
@@ -3242,6 +3253,7 @@ function exportDialog(mode){
     : sep ? 'Se descarga la fila de 103 × 25 mm con tus dos etiquetas, lista para el rollo doble banda.'
     : s.dual ? `Se arma un archivo de ${sizeTxt} con ${lanesN === 3 ? 'tres' : 'dos'} etiquetas por fila.`
     : s.cut ? 'Se descarga en 100 × 190 mm, con el talón de 40 mm arriba.'
+    : MINI ? 'Se descarga hasta la línea de corte. Para imprimir en la Mini, usá el botón Imprimir.'
     : `Se descarga en ${dimsTxt(s)} mm. Abrila e imprimila en tu TagShip como cualquier etiqueta.`;
   const inst = printing && !direct && !IS_PHONE && INSTALADORES[sizeKey] && !isInstalled() ? INSTALADORES[sizeKey] : null;
   const instHTML = inst ? `<div class="inst-tip" id="instTip"><span class="new-pill">NUEVO</span><div><b>¿Ya instalaste las etiquetas de TagShip en tu ${IS_MAC ? 'Mac' : 'PC'}?</b>
@@ -3298,7 +3310,7 @@ function exportDialog(mode){
           const lanes = s.dual.lanes || 2, full = dualRow(img, lanes), rows = Math.ceil(copies / lanes), rest = copies % lanes;
           for (let i = 0; i < rows; i++) pages.push((i === rows - 1 && rest) ? dualRow(img, rest) : full);
         }
-      } else { pw = s.w; ph = s.h; pages = Array(copies).fill(img); }
+      } else { pw = s.w; ph = miniUI ? img.height / (MM * EXPORT_SCALE) : s.h; pages = Array(copies).fill(img); }
       const urls = new Map();
       const urlOf = cv => { if (!urls.has(cv)) urls.set(cv, cv.toDataURL('image/png')); return urls.get(cv); };
 
@@ -3312,7 +3324,7 @@ function exportDialog(mode){
         if (ok) close(); else if ($('#exGo')){ $('#exGo').disabled = false; $('#exAlt').disabled = false; $('#exSend').disabled = false; }
         return;
       }
-      const base = 'etiqueta-tagship-' + s.file;
+      const base = MINI ? 'mini-studio' : 'etiqueta-tagship-' + s.file;
       let blob, name;
       if (fmt === 'pdf'){
         const { jsPDF } = window.jspdf;
@@ -3379,7 +3391,7 @@ const store = {
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtDate = t => { const d = new Date(t); return d.toLocaleDateString('es-AR', { day:'numeric', month:'short' }) + ', ' + d.toLocaleTimeString('es-AR', { hour:'2-digit', minute:'2-digit' }); };
 function designThumb(){
-  const mult = 280 / Math.max(W(), H()) / zoom;
+  const mz = miniUI ? miniUI.zona() : null, mult = 280 / (mz ? Math.max(mz[1] - mz[0], 48 * MM) : Math.max(W(), H())) / zoom;
   return labelCanvasEl(mult).toDataURL('image/png');
 }
 function setSaveState(t, ok){
@@ -3538,6 +3550,7 @@ async function openEditorWith(fn){
   restoring = true;
   await fn();
   restoring = false;
+  if (miniUI) miniUI.acomodar();
   updateDocSize();
   fitZoom();
   resetHistory();
@@ -3553,6 +3566,7 @@ async function applyTemplate(t, fromEditor){
     canvas.discardActiveObject();
     canvas.clear(); canvas.backgroundColor = PAPER;
     orient = (t && t.orient) || 'v';
+    if (miniUI) miniUI.corte(0);
     if (!fromEditor) sepMode = false;
     if (t){
       await fontsReady;
@@ -3567,6 +3581,7 @@ async function applyTemplate(t, fromEditor){
   };
   if (fromEditor){
     restoring = true; await run(); restoring = false;
+    if (miniUI) miniUI.acomodar();
     updateDocSize(); if (!manualZoom) fitZoom(); else applyZoom();
     snapshot(); renderProps();
     if (window.matchMedia('(max-width: 860px)').matches) $('#ed').classList.remove('drawer-open');
@@ -5390,7 +5405,8 @@ if (MINI) loadScript('/mini/mini.js').then(() => {
     renderLabelCanvas, toThermal, toPortrait, queueSnap, renderProps, openTool, saveFile,
     canvas:() => canvas, size:() => ({ key:sizeKey, orient, W:W(), H:H(), mm:SZ().h }),
     start:(key, t) => { sizeFromKey(key); sizeKey = key; sepMode = false; return applyTemplate(t || null, false); },
-    setSize:(key, o) => { sizeFromKey(key); sizeKey = key; orient = o || orient; updateDocSize(); fitZoom(); queueSnap(); renderProps(); }
+    ocupado:() => restoring, zoom:() => zoom, isMobileUI,
+    papel:key => { sizeFromKey(key); sizeKey = key; updateDocSize(); if (!manualZoom) fitZoom(); else applyZoom(); }
   });
 }).catch(e => { console.error(e); toast('No se pudo cargar la página completa. Recargala.'); });
 
