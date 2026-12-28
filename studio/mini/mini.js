@@ -324,6 +324,7 @@ function nota(){
 /* ================= Rollo continuo ================= */
 // El papel crece solo: siempre queda lugar libre después de lo último que se puso, y se imprime hasta la línea de corte.
 const LIBRE = 20 * MM, PAPEL_MIN = 40 * MM, AIRE = MM;
+let moviendo = false;   // mientras se arrastra algo, el principio del papel queda quieto
 let fijo = 0;   // corte puesto a mano, en unidades del lienzo desde el principio del papel (0 = automático)
 const acostado = () => ed.size().orient === 'h';
 const papelLargo = () => ed.size().mm * MM;
@@ -337,7 +338,7 @@ function extension(){
 function zona(){
   const e = extension(), tope = papelLargo();
   if (!e) return [0, fijo || tope];
-  return [Math.max(0, Math.min(e[0] - AIRE, tope - AIRE)), Math.min(tope, Math.max(e[1] + AIRE, fijo))];
+  return [moviendo ? 0 : Math.max(0, Math.min(e[0] - AIRE, tope - AIRE)), Math.min(tope, Math.max(e[1] + AIRE, fijo))];
 }
 function acomodar(){
   if (!ed.canvas()) return;
@@ -349,7 +350,7 @@ function acomodar(){
     const k = clave(ideal / MM);
     if (k !== ed.size().key){ ed.papel(k); return; }
   }
-  pintarCorte();
+  pintarCorte(); ed.canvas().requestRenderAll();
 }
 let turno = 0;
 function acomodarLuego(){
@@ -359,24 +360,24 @@ function acomodarLuego(){
 function engancharLienzo(){
   const cv = ed.canvas(); if (!cv || cv.__mnRollo) return; cv.__mnRollo = true;
   ['object:added', 'object:removed', 'object:modified', 'text:changed'].forEach(ev => cv.on(ev, acomodarLuego));
-  ['object:moving', 'object:scaling', 'object:rotating'].forEach(ev => cv.on(ev, pintarCorte));
+  ['object:moving', 'object:scaling', 'object:rotating'].forEach(ev => cv.on(ev, () => { moviendo = true; pintarCorte(); }));
+  cv.on('mouse:up', () => { if (moviendo){ moviendo = false; pintarCorte(); cv.requestRenderAll(); } });
 }
 const enCm = u => coma(u / MM / 10) + ' cm';
 function pintarCorte(){
   const cv = ed.canvas(); if (!cv) return;
   engancharLienzo();
-  const w = $('#labelWrap'), h = acostado(), z = ed.zoom(), e = extension(), [a, b] = zona(), fin = papelLargo();
+  const w = $('#labelWrap'), h = acostado(), z = ed.zoom(), e = extension(), [a, b] = zona();
   let t = $('#mnTag');
   if (!t){
-    w.insertAdjacentHTML('beforeend', '<div class="mn-fuera" id="mnF1"></div><div class="mn-fuera fin" id="mnF2"></div><button class="mn-tag" id="mnTag" title="Arrastrá para dejar más papel al final"></button>');
+    w.insertAdjacentHTML('beforeend', '<div class="mn-papel" id="mnPapel"></div><button class="mn-tag" id="mnTag" title="Arrastrá para dejar más papel al final"></button>');
     t = $('#mnTag'); arrastrarCorte(t);
   }
-  const lado = (el, x, l) => { el.hidden = !e && !fijo || l < 1; el.style.cssText = h ? `left:${x}px;width:${l}px;top:0;height:100%` : `top:${x}px;height:${l}px;left:0;width:100%`; };
-  lado($('#mnF1'), 0, a * z); lado($('#mnF2'), b * z, (fin - b) * z);
+  $('#mnPapel').style.cssText = h ? `left:${a * z}px;width:${(b - a) * z}px;top:0;height:100%` : `top:${a * z}px;height:${(b - a) * z}px;left:0;width:100%`;
   w.classList.toggle('mn-h', h);
   t.hidden = !e && !fijo;
   t.textContent = '✂ ' + enCm(b - a);
-  t.style.cssText = h ? `left:${b * z + 6}px;top:50%` : `top:${b * z + 6}px;left:50%`;
+  t.style.cssText = h ? `left:${b * z + 16}px;top:50%` : `top:${b * z + 16}px;left:50%`;
   $('#docSize').textContent = e || fijo ? `Rollo continuo · ${enCm(b - a)}` : 'Rollo continuo';
   const info = $('#mnInfoL'); if (info) info.textContent = textoLargo();
 }
@@ -386,7 +387,7 @@ function arrastrarCorte(t){
     const h = acostado(), ini = h ? ev.clientX : ev.clientY, b0 = zona()[1], z = ed.zoom();
     const mover = m => {
       const e = extension(), v = Math.min(papelLargo(), b0 + ((h ? m.clientX : m.clientY) - ini) / z);
-      fijo = e && v <= e[1] + AIRE ? 0 : Math.max(LARGO_MIN * MM, Math.round(v / MM) * MM); pintarCorte();
+      fijo = e && v <= e[1] + AIRE ? 0 : Math.max(LARGO_MIN * MM, Math.round(v / MM) * MM); pintarCorte(); ed.canvas().requestRenderAll();
     };
     const soltar = () => { t.removeEventListener('pointermove', mover); t.removeEventListener('pointerup', soltar); t.removeEventListener('pointercancel', soltar); acomodar(); ed.queueSnap(); };
     t.addEventListener('pointermove', mover); t.addEventListener('pointerup', soltar); t.addEventListener('pointercancel', soltar);

@@ -39,9 +39,9 @@
   .mn-conn{ padding:8px 11px; font-size:12.5px; } .mn-tpls{ columns:2; }
 }
 .mini a.btn{ text-decoration:none; }
-/* Rollo continuo: papel que no se usa y línea de corte */
-.mn-fuera{ position:absolute; z-index:3; pointer-events:none; background:repeating-linear-gradient(135deg, rgba(91,104,136,.16) 0 5px, rgba(91,104,136,.06) 5px 10px); }
-.mn-fuera.fin{ border-top:2px dashed #024FEB; } .mn-h .mn-fuera.fin{ border-top:none; border-left:2px dashed #024FEB; }
+/* Rollo continuo: el papel termina en la línea de corte */
+.mini #labelWrap{ background:none; box-shadow:none; }
+.mn-papel{ position:absolute; z-index:0; pointer-events:none; background:#fff; border-radius:6px; box-shadow:0 0 0 9px var(--liner), var(--shadow); }
 .mn-tag{ position:absolute; z-index:5; transform:translateX(-50%); border:none; border-radius:999px; background:#024FEB; color:#fff; font:700 12.5px/1 "Inter",sans-serif; padding:8px 12px; white-space:nowrap; cursor:ns-resize; touch-action:none; }
 .mn-h .mn-tag{ transform:translateY(-50%); cursor:ew-resize; }
-.mn-fuera[hidden], .mn-tag[hidden]{ display:none; }
+.mn-tag[hidden]{ display:none; }
