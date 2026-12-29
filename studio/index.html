@@ -795,6 +795,19 @@ button.size-card:hover{ border-color:var(--blue); box-shadow:0 0 0 3px var(--blu
 .tile:hover{ border-color:var(--blue); color:var(--ink); }
 .tile svg{ width:34px; height:34px; }
 .tile .ico{ fill:currentColor; color:var(--ink); }
+.ico-temas{ display:flex; gap:6px; overflow-x:auto; margin:10px 0 4px; padding-bottom:6px; scrollbar-width:thin; }
+.ico-temas button{ flex:none; border:1.5px solid var(--line); border-radius:999px; background:var(--surface); padding:7px 12px; font-size:12.5px; font-weight:600; color:var(--muted); }
+.ico-temas button.on{ border-color:var(--blue); color:var(--blue); background:var(--blue-soft); }
+.ico-sec{ content-visibility:auto; contain-intrinsic-size:auto 900px; }
+.ico-sec h3{ font-size:13px; margin:14px 0 8px; }
+@media (max-width:860px){ #iconGrid .tile-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } #iconGrid .tile{ padding:6px 4px; } }
+/* Historial de impresión */
+.hist-row{ display:grid; grid-template-columns:56px minmax(0,1fr) auto auto; gap:12px; align-items:center; padding:8px; border:1.5px solid var(--line); border-radius:12px; background:var(--surface); }
+.hist-row .th{ width:56px; height:56px; display:grid; place-items:center; background:var(--mat); border-radius:8px; overflow:hidden; }
+.hist-row img{ max-width:46px; max-height:46px; background:#fff; display:block; }
+.hist-row b{ display:block; font-size:14px; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hist-row small{ color:var(--muted); font-size:12.5px; }
+.hist-pie{ display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
 .dt-tpl{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .dt-tpl button{ padding:0; border:2px solid var(--line); border-radius:10px; background:#fff; overflow:hidden; aspect-ratio:2/3; display:grid; place-items:center; }
 .dt-tpl button:hover{ border-color:var(--blue); }
@@ -1021,6 +1034,11 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
       <section class="st-sec" id="myDesigns" hidden>
         <div class="my-head"><h2>Mis diseños</h2><p id="myWhere">Se guardan en este navegador.</p></div>
         <div class="my-grid" id="myGrid"></div>
+      </section>
+      <section class="st-sec" id="historial" hidden>
+        <div class="my-head"><h2>Historial de impresión</h2><p id="histDonde"></p></div>
+        <div class="saved-list" id="histLista"></div>
+        <div class="hist-pie"><button class="btn ghost" id="histMas" hidden>Ver todo</button><button class="btn ghost" id="histBorrar">Borrar historial</button></div>
       </section>
       <section class="tutorial">
         <h2>Tutorial: cómo diseñar tus etiquetas</h2>
@@ -1387,7 +1405,9 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
       </section>
       <section data-panel="icons" hidden>
         <div class="drawer-head"><div><h2>Íconos</h2><p class="hint">Tocá uno para agregarlo.</p></div><button class="icon-btn drawer-close" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <div class="tile-grid" id="iconGrid"></div>
+        <input class="field" type="search" id="icoBusca" placeholder="Buscar: envío, café, frágil…" aria-label="Buscar íconos" autocomplete="off" enterkeyhint="search">
+        <div class="ico-temas" id="icoTemas" role="group" aria-label="Temas"></div>
+        <div id="iconGrid"></div>
       </section>
     </aside>
 
@@ -1642,8 +1662,10 @@ function pos(obj, x, y, w){
   return obj;
 }
 function makeIcon(name){
+  // los de siempre son de 24 × 24; los de la biblioteca, de 256 × 256
+  const propio = ICONS[name], dibujo = propio ? propio[1] : name, lado = propio ? 24 : 256;
   return new Promise(res => {
-    fabric.loadSVGFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${ICONS[name][1]}</svg>`, (objs, opts) => {
+    fabric.loadSVGFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lado} ${lado}" width="${lado}" height="${lado}">${dibujo}</svg>`, (objs, opts) => {
       const g = fabric.util.groupSVGElements(objs, opts);
       g.set({ tsType:'icon', originX:'center', originY:'center' });
       res(g);
@@ -3068,6 +3090,7 @@ function openTool(tool){
   if (tool === 'templates') fillDrawerTemplates();
   if (tool === 'saved') fillSavedList();
   if (tool === 'layers') renderLayers();
+  if (tool === 'icons') abrirIconos();
 }
 async function fillDrawerTemplates(){
   const box = $('#drawerTpl');
@@ -3115,11 +3138,39 @@ function buildDrawerStatic(){
   $('#shapeGrid').innerHTML = shapes.map(([k, l, s]) => `<button class="tile" data-shape="${k}"><svg viewBox="0 0 34 34" style="color:var(--ink)">${s}</svg>${l}</button>`).join('');
   $$('[data-shape]').forEach(b => b.onclick = () => addShape(b.dataset.shape));
   // Íconos
-  $('#iconGrid').innerHTML = Object.entries(ICONS).map(([k, [l, s]]) =>
-    `<button class="tile" data-icon="${k}" title="${esc(l)}"><svg viewBox="0 0 24 24" class="ico">${s.replace(/#000/g, 'currentColor')}</svg>${esc(l)}</button>`).join('');
-  $$('[data-icon]').forEach(b => b.onclick = () => addIcon(b.dataset.icon));
+  $('#icoBusca').oninput = pintarIconos;
   $$('#rail button').forEach(b => b.onclick = () => openTool(b.dataset.tool));
   $$('.drawer-close').forEach(b => b.onclick = () => $('#ed').classList.remove('drawer-open'));
+}
+
+/* ================= Biblioteca de íconos ================= */
+// Se baja recién al abrir el panel. Si no se puede, quedan los de siempre
+const sinTildes = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let iconTemas = [['Más usados', Object.entries(ICONS).map(([k, [l, d]]) => ({ l, q:sinTildes(l), d:d.replace(/#000/g, 'currentColor'), lado:24, usar:k }))]], iconTema = '', iconListos = false;
+async function abrirIconos(){
+  if (!iconListos) try {
+    await loadScript('/icons/iconos-1.js');
+    window.ICONOS_TAGSTUDIO.forEach(([tema, l]) => iconTemas.push([tema, l.map(([n, claves, d]) => ({ l:n, q:sinTildes(n + ' ' + claves + ' ' + tema), d, lado:256, usar:d }))]));
+    iconListos = true;
+  } catch(e){ console.warn('sin biblioteca de íconos', e); }
+  $('#icoTemas').innerHTML = iconListos ? ['', ...iconTemas.map(t => t[0])].map(t => `<button data-t="${esc(t)}" class="${t === iconTema ? 'on' : ''}">${esc(t || 'Todos')}</button>`).join('') : '';
+  $$('#icoTemas button').forEach(b => b.onclick = () => {
+    iconTema = b.dataset.t; $('#icoBusca').value = '';
+    $$('#icoTemas button').forEach(x => x.classList.toggle('on', x === b));
+    pintarIconos();
+  });
+  pintarIconos();
+}
+function pintarIconos(){
+  const caja = $('#iconGrid'), palabras = sinTildes($('#icoBusca').value).split(/\s+/).filter(Boolean);
+  const coincide = q => palabras.every(p => q.split(' ').some(x => x.startsWith(p) || (p.length > 3 && x.length > 3 && p.startsWith(x))));
+  const hallados = palabras.length ? iconTemas.flatMap(t => t[1]).filter(i => coincide(i.q)) : [];
+  const temas = palabras.length ? (hallados.length ? [[hallados.length === 1 ? '1 ícono' : hallados.length + ' íconos', hallados]] : []) : iconTemas.filter(t => !iconTema || t[0] === iconTema);
+  const lista = [];
+  caja.innerHTML = temas.map(([t, l]) => `<section class="ico-sec"><h3>${esc(t)}</h3><div class="tile-grid">${l.map(i => {
+    lista.push(i); return `<button class="tile" data-n="${lista.length - 1}" title="${esc(i.l)}"><svg viewBox="0 0 ${i.lado} ${i.lado}" class="ico">${i.d}</svg>${esc(i.l)}</button>`; }).join('')}</div></section>`).join('')
+    || '<p class="note">No encontré ninguno con esa palabra. Probá con otra más simple.</p>';
+  caja.onclick = e => { const b = e.target.closest('[data-n]'); if (b) addIcon(lista[+b.dataset.n].usar); };
 }
 
 /* ================= Exportar ================= */
@@ -3169,6 +3220,7 @@ const PRINTER_ICO = '<svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><
 // Devuelve 'direct', 'cancel' o 'window'.
 async function printPages(pages, name = 'Etiqueta'){
   const r = await directPrint(pages, name);
+  if (r !== 'cancel') historial.anotar(name, pages);
   if (r) return r;
   await browserPrint(pages);
   return 'window';
@@ -3204,7 +3256,8 @@ function browserPrint(pages){
 }
 async function printPdfBytes(bytes, name){
   if (usesDirect()){
-    const r = await directPrint(await pdfToPages(bytes), name);
+    const pags = await pdfToPages(bytes), r = await directPrint(pags, name);
+    if (r === 'direct') historial.anotar(name, pags);
     if (r) return r;
   }
   await ensurePdfJs();
@@ -3221,6 +3274,7 @@ async function printPdfBytes(bytes, name){
     await page.render({ canvasContext:ctx, viewport:vp }).promise;
     pages.push({ url:c.toDataURL('image/png'), w:+ptToMm(v1.width).toFixed(2), h:+ptToMm(v1.height).toFixed(2) });
   }
+  historial.anotar(name, pages);
   await browserPrint(pages);
   return 'window';
 }
@@ -3520,6 +3574,79 @@ async function renderMyDesigns(){
     });
   });
 }
+
+/* ================= Historial de impresión ================= */
+// Queda solo en este aparato. "lista" tiene lo que se muestra y "datos" las imágenes para volver a imprimir
+const historial = {
+  MAX:80, PESO:3e6, todo:false,
+  abrir(){
+    return this.db || (this.db = new Promise((res, rej) => {
+      const r = indexedDB.open('tagship-historial', 1);
+      r.onupgradeneeded = () => ['lista', 'datos'].forEach(n => r.result.createObjectStore(n, { keyPath:'id' }));
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+  },
+  async tx(modo, f){
+    const db = await this.abrir();
+    return new Promise((res, rej) => {
+      const t = db.transaction(['lista', 'datos'], modo), q = f(t.objectStore('lista'), t.objectStore('datos'));
+      t.oncomplete = () => res(q ? q.result : undefined); t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  async listar(){ return ((await this.tx('readonly', l => l.getAll())) || []).filter(x => x.mini === MINI).sort((a, b) => b.t - a.t); },
+  // pages: [{ url, w, h }]. Nunca frena la impresión: si falla, no se anota y listo
+  async anotar(name, pages, extra = {}){
+    try {
+      const urls = [...new Set(pages.map(p => p.url))], pags = pages.map(p => ({ i:urls.indexOf(p.url), w:p.w, h:p.h }));
+      const im = await loadImgEl(urls[0]), k = Math.min(1, 160 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      const id = uid(), entra = urls.reduce((n, u) => n + u.length, 0) <= this.PESO;
+      const viejas = (await this.listar()).slice(this.MAX - 1);
+      await this.tx('readwrite', (l, d) => {
+        l.put(Object.assign({ id, t:Date.now(), mini:MINI, name, n:pages.length, w:pages[0].w, h:pages[0].h, thumb:c.toDataURL('image/png'), entra }, extra));
+        if (entra) d.put({ id, urls, pags });
+        viejas.forEach(v => { l.delete(v.id); d.delete(v.id); });
+      });
+      this.pintar();
+    } catch(e){ console.warn('sin historial', e); }
+  },
+  async pintar(){
+    let l = []; try { l = await this.listar(); } catch(e){}
+    $('#historial').hidden = !l.length;
+    $('#histDonde').textContent = APP ? 'Lo que mandaste a imprimir desde este celular.' : 'Lo que mandaste a imprimir desde este navegador.';
+    $('#histMas').hidden = l.length <= 5; $('#histMas').textContent = this.todo ? 'Ver menos' : `Ver todo (${l.length})`;
+    const num = x => String(Math.round(x * 10) / 10).replace('.', ',');
+    $('#histLista').innerHTML = (this.todo ? l : l.slice(0, 5)).map(x => `<div class="hist-row" data-id="${x.id}"><span class="th"><img src="${x.thumb}" alt=""></span>
+      <span><b>${esc(x.name)}</b><small>${fmtDate(x.t)} · ${num(x.w)} × ${num(x.h)} mm · ${MINI ? (x.n === 1 ? '1 copia' : x.n + ' copias') : (x.n === 1 ? '1 hoja' : x.n + ' hojas')}</small></span>
+      ${x.entra ? `<button class="icon-btn" data-h="otra" title="Volver a imprimir" aria-label="Volver a imprimir ${esc(x.name)}">${PRINTER_ICO}</button>` : '<span></span>'}
+      <button class="icon-btn del" data-h="sacar" title="Sacar del historial" aria-label="Sacar ${esc(x.name)} del historial">${ic('trash')}</button></div>`).join('');
+  },
+  async otra(x){
+    const d = await this.tx('readonly', (l, s) => s.get(x.id));
+    if (!d){ toast('Esa impresión ya no está guardada.'); return; }
+    if (miniUI) return miniUI.reimprimir(d.urls[0], x);
+    const pages = d.pags.map(p => ({ url:d.urls[p.i], w:p.w, h:p.h })), cola = IS_PHONE;
+    if (cola && !fbUser){ openLogin(); return; }
+    const hojas = pages.length === 1 ? '1 hoja' : pages.length + ' hojas';
+    if (!(await ask('¿Imprimir de nuevo?', `“${x.name}”, ${hojas}. ${cola ? 'Llega a la Cola de impresión de tu compu.' : 'Fijate que esté puesto el mismo rollo.'}`, 'Imprimir'))) return;
+    try { if (cola) await sendToQueue(x.name, 'diseño', pages); else await printPages(pages, x.name); }
+    catch(e){ console.error(e); toast('No se pudo imprimir. Probá de nuevo.'); }
+  }
+};
+$('#histMas').onclick = () => { historial.todo = !historial.todo; historial.pintar(); };
+$('#histBorrar').onclick = async () => {
+  if (!(await ask('¿Borrar el historial?', 'Se borra la lista de impresiones de este aparato. Tus diseños guardados no se tocan.', 'Borrar', 'Cancelar', true))) return;
+  const l = await historial.listar();
+  await historial.tx('readwrite', (a, b) => { l.forEach(x => { a.delete(x.id); b.delete(x.id); }); });
+  historial.pintar();
+};
+$('#histLista').onclick = async e => {
+  const b = e.target.closest('[data-h]'); if (!b) return;
+  const x = (await historial.listar()).find(v => v.id === b.closest('[data-id]').dataset.id); if (!x) return;
+  if (b.dataset.h === 'otra') return historial.otra(x);
+  await historial.tx('readwrite', (l, d) => { l.delete(x.id); d.delete(x.id); }); historial.pintar();
+};
 
 /* ================= Menú, impresora y rollos ================= */
 function abrirMenu(si){
@@ -4883,6 +5010,11 @@ async function pdfToPages(bytes){
 // Sube páginas [{url,w,h}] a la cola. Si no entran en una tarea, las parte en varias.
 // Devuelve 'auto' si sale solo por la TagShip, true si queda en la cola, o false si no se mandó
 async function sendToQueue(name, kind, pages, known){
+  const ok = await subirACola(name, kind, pages, known);
+  if (ok && kind !== 'directo') historial.anotar(name, pages);   // lo directo lo anota quien imprime
+  return ok;
+}
+async function subirACola(name, kind, pages, known){
   if (!CUENTAS){ toast('La cola de impresión funciona en studio.tagship.ar'); return false; }
   if (!fbUser || !fbDb){ toast('Entrá a tu cuenta para mandar a imprimir.'); return false; }
   // sin internet la escritura quedaría esperando sin avisar
@@ -5533,7 +5665,7 @@ renderTips();
 /* ================= Pantalla de inicio ================= */
 function goSection(sec){
   if (sec === 'guide'){ try { localStorage.setItem('tagstudio-visto-instalar', '1'); } catch(e){} const n = $('#stNewInst'); if (n) n.remove(); }
-  if (sec === 'home'){ renderMyDesigns(); updateResume(); }
+  if (sec === 'home'){ renderMyDesigns(); historial.pintar(); updateResume(); }
   show(sec);
   const path = MINI ? '/mini' + (sec === 'home' ? '' : '?ver=' + sec) : { home:'/', rollos:'/rollos', full:'/full', crop:'/recortar', queue:'/cola', guide:'/etiquetas', tips:'/tips' }[sec];
   try { history.replaceState(null, '', HAS_SERVER ? path : (sec === 'home' ? location.pathname + location.search : '#' + sec)); } catch(e){}
@@ -5560,7 +5692,7 @@ async function renderStartArt(){
 /* ================= Inicio ================= */
 (async function boot(){
   updateResume();
-  renderMyDesigns();
+  renderMyDesigns(); historial.pintar();
   initCloud();
   applyLock();
   getDownloads();
@@ -5575,6 +5707,7 @@ async function renderStartArt(){
 if (MINI) loadScript('/mini/mini.js').then(() => {
   miniUI = window.MiniStudio({
     $, esc, ic, toast, ask, sleep, isIOS, MM, INK, PAPER, TPLS, T, R, L, Ci, pos, makeIcon, makeQR, makeBarcode, makePlaceholder, makeImage, applyImageStyle,
+    nombre:() => current.name || 'Diseño sin nombre', anotar:(...a) => historial.anotar(...a),
     fileToDataURL, loadImgEl, ensurePdfJs, choosePdfPage, sizeFromKey, templateThumb, applyTemplate, addObj, keepInside,
     renderLabelCanvas, toThermal, toPortrait, queueSnap, renderProps, openTool, saveFile,
     canvas:() => canvas, size:() => ({ key:sizeKey, orient, W:W(), H:H(), mm:SZ().h }),

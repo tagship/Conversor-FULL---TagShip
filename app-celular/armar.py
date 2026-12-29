@@ -85,6 +85,8 @@ def main():
     (WWW / "mini").mkdir()
     for nombre in ("mini.js", "mini.css", "tagship-mini.webp", "tagship-mini-chica.webp", "tagship-i-chica.webp", "rollos-5.webp", "rollos-10.webp"):
         shutil.copy(REPO / "studio/mini" / nombre, WWW / "mini" / nombre)
+    (WWW / "icons").mkdir()
+    shutil.copy(REPO / "studio/icons/iconos-1.js", WWW / "icons/iconos-1.js")
     logos = [re.search(rf'<img class="{c}" src="(data:image/png;base64,[^"]+)"', html)[1] for c in ("logo-light", "logo-dark")]
     marca = re.search(r'<span class="brand">.*?</span>', html, re.S)[0].replace("logo-light", "claro").replace("logo-dark", "oscuro")
     inicio = (AQUI / "src/inicio.html").read_text(encoding="utf-8")
