@@ -881,7 +881,9 @@ input[type=range]{ width:100%; accent-color:var(--blue); margin:0 0 10px; }
   .size-card{ grid-template-rows:120px auto auto; }
   .studio{ grid-template-columns:minmax(0,1fr); }
   .st-nav{ min-width:0; }
-  .m-top{ position:sticky; top:0; z-index:15; display:flex; align-items:flex-end; gap:10px; padding:10px 12px 10px 16px; background:var(--surface); border-bottom:1px solid var(--line); }
+  /* llega hasta arriba de todo: si no, al bajar el logo queda encima de la hora del celular */
+  .m-top{ position:sticky; top:0; z-index:15; display:flex; align-items:flex-end; gap:10px; margin-top:calc(-1 * env(safe-area-inset-top, 0px)); padding:calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 16px; background:var(--surface); border-bottom:1px solid var(--line); }
+  .my-grid{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; } .mini .my-open{ aspect-ratio:4/3; }
   .m-top .ts-logo img{ height:46px; } .m-menu{ width:44px; height:44px; align-self:center; } .m-menu svg{ width:25px; height:25px; }
   .st-nav{ position:fixed; inset:0 0 0 auto; align-self:stretch; width:min(312px,86vw); height:auto; z-index:41; padding:calc(16px + env(safe-area-inset-top, 0px)) 14px calc(18px + env(safe-area-inset-bottom, 0px)); border-right:none; transform:translateX(102%); visibility:hidden; transition:transform .22s ease, visibility .22s; }
   .st-fondo{ position:fixed; inset:0; z-index:40; background:rgba(13,17,26,.45); }
