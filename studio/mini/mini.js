@@ -186,14 +186,16 @@ function tiraComoCanvas(tira){
 }
 function imprimir(){
   if (!ed.canvas().getObjects().length){ toast('El diseño está vacío: agregale algo antes de imprimir.'); return; }
-  const filas = recortar(aRenglones(dibujoActual()));
+  ventanaImprimir(recortar(aRenglones(dibujoActual())), 1, ed.nombre());
+}
+async function reimprimir(url, x){ ventanaImprimir(aRenglones(await ed.loadImgEl(url)), x.n, x.name); }
+function ventanaImprimir(filas, copias, nombre){
   const m = $('#modal'), c = $('#modalCard');
-  let copias = 1;
   const sinConexion = !hayBluetooth();
   const tira = () => armarTira(filas, Object.assign({ copias }, pref));
   c.innerHTML = `<h2>Imprimir</h2>
     <div class="lbl"><span>Copias</span></div>
-    <div class="mn-copies"><button id="mnMenos" aria-label="Una menos">−</button><input class="field" id="mnCop" type="number" inputmode="numeric" min="1" max="100" value="1" aria-label="Cantidad de copias"><button id="mnMas" aria-label="Una más">+</button></div>
+    <div class="mn-copies"><button id="mnMenos" aria-label="Una menos">−</button><input class="field" id="mnCop" type="number" inputmode="numeric" min="1" max="100" value="${copias}" aria-label="Cantidad de copias"><button id="mnMas" aria-label="Una más">+</button></div>
     <p class="mn-use" id="mnUso"></p>
     ${mini.enviar && mini.bateria ? `<p class="mn-use">Batería de la Mini: ${mini.bateria} %${bateriaBaja() ? '. Conviene cargarla' : ''}</p>` : ''}
     <label class="check"><input type="checkbox" id="mnCor" ${pref.lineaCorte ? 'checked' : ''}> Línea para cortar entre copias</label>
@@ -221,7 +223,10 @@ function imprimir(){
   $('#mnGo').onclick = async () => {
     const t = tira();
     if (sinConexion){ ayudaSinBluetooth(t); return; }
-    if (await asegurarConexion()) await conProgreso(t);
+    if (await asegurarConexion() && await conProgreso(t)){
+      const url = tiraComoCanvas(filas).toDataURL('image/png');
+      ed.anotar(nombre, Array(copias).fill({ url, w:ANCHO, h:filas.length / 8 }));
+    }
   };
   pintar();
 }
@@ -231,10 +236,11 @@ async function conProgreso(tira){
     <div class="modal-actions"><button class="btn ghost" id="mnStop">Frenar</button></div>`;
   m.hidden = false; m.onclick = null;
   $('#mnStop').onclick = e => { o.cancelado = true; e.target.disabled = true; $('#mnTxt').textContent = 'Frenando: termina el pedazo que ya empezó.'; };
-  let luz = null;
+  let luz = null, salio = false;
   try { luz = await navigator.wakeLock.request('screen'); } catch(e){}
   try {
     const ok = await imprimirTira(tira, o, f => { $('#mnBar').style.width = Math.round(f * 100) + '%'; });
+    salio = !o.cancelado;
     m.hidden = true;
     toast(o.cancelado ? 'Impresión frenada' : ok ? 'Listo, ya podés cortar' + (bateriaBaja() ? `. A la Mini le queda ${mini.bateria} % de batería` : '') : 'La Mini no confirmó. Si no salió, apagala, prendela y probá de nuevo.');
   } catch(e){
@@ -242,6 +248,7 @@ async function conProgreso(tira){
     toast('Se cortó la conexión con la Mini. Apagala, prendela y probá de nuevo.');
   }
   if (luz) luz.release().catch(() => {});
+  return salio;
 }
 
 /* ---- iPhone y navegadores sin Bluetooth ---- */
@@ -558,6 +565,6 @@ tpl.querySelectorAll('[data-i]').forEach(b => alVerse.observe(b));
 // Le pide al navegador que no borre los diseños guardados cuando le falta espacio
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-return { print:imprimir, resize:definirLargo, stopDrawing:dejarDeDibujar, acomodar, pintarCorte, ubicar, marco, girar, zona, infoLargo, zoom:zoomJusto, plantillas:plantillasCajon,
+return { print:imprimir, reimprimir, resize:definirLargo, stopDrawing:dejarDeDibujar, acomodar, pintarCorte, ubicar, marco, girar, zona, infoLargo, zoom:zoomJusto, plantillas:plantillasCajon,
   corte:v => { if (v !== undefined) fijo = v; return fijo; } };
 };
