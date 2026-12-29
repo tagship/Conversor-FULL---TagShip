@@ -13,7 +13,7 @@ const coma = n => String(Math.round(n * 10) / 10).replace('.', ',');
 /* ================= La impresora ================= */
 // Comandos de la LuckJingle S1. El avance final (1B 4A) lo decide quien imprime: por eso acá el margen es corto.
 const MARGEN = 5;   // mm: lo mínimo para que lo impreso salga entero y se pueda cortar
-const mini = { enviar:null, ok:null, dispositivo:null, enviarRapido:null, paquete:128, permisos:0, conPermiso:null };
+const mini = { enviar:null, ok:null, dispositivo:null, enviarRapido:null, paquete:128, permisos:0, conPermiso:null, bateria:null, conBateria:null, consulta:null };
 // Por ff03 la Mini avisa cuántos paquetes más puede recibir (01 n) y de qué tamaño (02 bajo alto).
 // Siguiendo esos avisos se le puede mandar todo seguido: si los datos le llegan de a poco, frena y arranca a cada rato.
 const estado = b => {
@@ -24,12 +24,30 @@ const esperarPermiso = () => mini.permisos > 0 ? Promise.resolve(true) : new Pro
   const listo = v => { clearTimeout(t); mini.conPermiso = null; res(v); }, t = setTimeout(() => listo(false), 3000);
   mini.conPermiso = listo;
 });
+const bateriaBaja = () => !!mini.bateria && mini.bateria <= 15;
 const avisarConexion = () => {
   const b = $('#mnConn'); if (!b) return;
   b.classList.toggle('on', !!mini.enviar);
-  b.textContent = mini.enviar ? 'Mini conectada' : 'Conectar la Mini';
+  b.textContent = !mini.enviar ? 'Conectar la Mini' : mini.bateria ? `Mini · Batería ${mini.bateria} %` : 'Mini conectada';
+  b.classList.toggle('baja', !!mini.enviar && bateriaBaja());
 };
-const recibido = bytes => { if (mini.ok && new TextDecoder().decode(bytes).includes('OK')) mini.ok(); };
+const recibido = bytes => {
+  // Batería: responde 00 62 o 00 00 62; el último número es el porcentaje. Cualquier otra cosa se ignora
+  const n = bytes.length, v = bytes[n - 1];
+  if (mini.conBateria && (n === 2 || n === 3) && bytes.slice(0, -1).every(b => b === 0) && v >= 1 && v <= 100){ mini.conBateria(v); return; }
+  if (mini.ok && new TextDecoder().decode(bytes).includes('OK')) mini.ok();
+};
+// Si la Mini no contesta no se muestra nada: nunca frena la conexión ni la impresión
+const pedirBateria = () => mini.consulta || (mini.consulta = (async () => {
+  try {
+    const llega = new Promise(res => { const t = setTimeout(() => res(null), 1500); mini.conBateria = v => { clearTimeout(t); res(v); }; });
+    const pedido = Uint8Array.of(0x10, 0xff, 0x50, 0xf1);
+    if (mini.enviarRapido && mini.permisos > 0){ mini.permisos--; await mini.enviarRapido(pedido); } else await mini.enviar(pedido);
+    const v = await llega;
+    if (v && mini.enviar) mini.bateria = v;
+  } catch(e){ console.warn('sin batería', e); }
+  mini.conBateria = mini.consulta = null; avisarConexion();
+})());
 const esperarOK = ms => new Promise(res => {
   const t = setTimeout(() => { mini.ok = null; res(false); }, ms);
   mini.ok = () => { clearTimeout(t); mini.ok = null; res(true); };
@@ -38,7 +56,7 @@ const esperarOK = ms => new Promise(res => {
 const uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
 // Bluefy a veces tira un número o un texto en vez de un Error
 const textoError = e => e && e.message ? (e.name ? e.name + ': ' : '') + e.message : typeof e === 'object' ? JSON.stringify(e) : String(e);
-const perdida = () => { mini.enviar = mini.enviarRapido = null; if (mini.conPermiso) mini.conPermiso(false); avisarConexion(); };
+const perdida = () => { mini.enviar = mini.enviarRapido = mini.bateria = null; if (mini.conPermiso) mini.conPermiso(false); avisarConexion(); };
 
 async function engancharBluetooth(d){
   const srv = await d.gatt.connect(), s = await srv.getPrimaryService(uuid('ff00'));
@@ -56,6 +74,7 @@ async function engancharBluetooth(d){
   mini.enviar = b => w.writeValueWithResponse ? w.writeValueWithResponse(b) : w.writeValue(b);
   mini.dispositivo = d;
   avisarConexion();
+  await pedirBateria();
 }
 // La Mini se anuncia siempre como PPS…: se listan solo esas. "todos" es la salida por si alguna se llama distinto
 async function conectarBluetooth(todos){
@@ -128,6 +147,7 @@ async function imprimirTira(tira, o, avance){
     if (rapido){ mini.permisos--; await mini.enviarRapido(parte); }
     else { mini.enviarRapido = null; await mini.enviar(parte); await sleep(35); }
     i += parte.length; if (av) av(i / b.length); } };
+  if (mini.consulta) await mini.consulta;
   await mandar(new Uint8Array(12));
   await mandar(Uint8Array.of(0x10, 0xff, 0xf1, 3));
   const okD = esperarOK(1500);
@@ -147,6 +167,7 @@ async function imprimirTira(tira, o, avance){
   await mandar(Uint8Array.of(0x1b, 0x4a, MARGEN * 8));
   await mandar(Uint8Array.of(0x10, 0xff, 0xf1, 0x45));
   await sleep(1200);
+  await pedirBateria();
   return confirmo;
 }
 
@@ -174,6 +195,7 @@ function imprimir(){
     <div class="lbl"><span>Copias</span></div>
     <div class="mn-copies"><button id="mnMenos" aria-label="Una menos">−</button><input class="field" id="mnCop" type="number" inputmode="numeric" min="1" max="100" value="1" aria-label="Cantidad de copias"><button id="mnMas" aria-label="Una más">+</button></div>
     <p class="mn-use" id="mnUso"></p>
+    ${mini.enviar && mini.bateria ? `<p class="mn-use">Batería de la Mini: ${mini.bateria} %${bateriaBaja() ? '. Conviene cargarla' : ''}</p>` : ''}
     <label class="check"><input type="checkbox" id="mnCor" ${pref.lineaCorte ? 'checked' : ''}> Línea para cortar entre copias</label>
     <div class="lbl"><span>Intensidad</span></div>
     <div class="seg" id="mnDen"><button data-v="0">Suave</button><button data-v="1">Normal</button><button data-v="2">Fuerte</button></div>
@@ -214,7 +236,7 @@ async function conProgreso(tira){
   try {
     const ok = await imprimirTira(tira, o, f => { $('#mnBar').style.width = Math.round(f * 100) + '%'; });
     m.hidden = true;
-    toast(o.cancelado ? 'Impresión frenada' : ok ? 'Listo, ya podés cortar' : 'La Mini no confirmó. Si no salió, apagala, prendela y probá de nuevo.');
+    toast(o.cancelado ? 'Impresión frenada' : ok ? 'Listo, ya podés cortar' + (bateriaBaja() ? `. A la Mini le queda ${mini.bateria} % de batería` : '') : 'La Mini no confirmó. Si no salió, apagala, prendela y probá de nuevo.');
   } catch(e){
     console.error(e); perdida(); m.hidden = true;
     toast('Se cortó la conexión con la Mini. Apagala, prendela y probá de nuevo.');
@@ -520,7 +542,7 @@ tpl.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const x = toda
 const home = $('#home');
 home.insertBefore(sec, $('#myDesigns')); home.insertBefore(tpl, $('#pie'));
 $('#heroCta').insertAdjacentHTML('afterbegin', '<button class="mn-conn" id="mnConn">Conectar la Mini</button>');
-$('#mnConn').onclick = async () => { if (!mini.enviar){ await conectar(); return; } toast('La Mini ya está conectada'); };
+$('#mnConn').onclick = async () => { if (!mini.enviar){ await conectar(); return; } await pedirBateria(); toast(!mini.enviar ? 'La Mini se desconectó' : mini.bateria ? `La Mini tiene ${mini.bateria} % de batería` : 'La Mini ya está conectada'); };
 $('#btnQueue').innerHTML = $('#btnPrint').innerHTML;
 const rb = document.createElement('button'); rb.id = 'mnDrawBtn'; rb.innerHTML = svg(ACCIONES[5][2]) + 'Dibujar'; rb.onclick = dibujar;
 $('#rail').insertBefore(rb, document.querySelector('#rail [data-tool="layers"]'));
