@@ -57,8 +57,9 @@ async function engancharBluetooth(d){
   mini.dispositivo = d;
   avisarConexion();
 }
-async function conectarBluetooth(){
-  const d = await navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:[uuid('ff00')] });
+// La Mini se anuncia siempre como PPS…: se listan solo esas. "todos" es la salida por si alguna se llama distinto
+async function conectarBluetooth(todos){
+  const d = await navigator.bluetooth.requestDevice({ ...(todos ? { acceptAllDevices:true } : { filters:[{ namePrefix:'PPS' }] }), optionalServices:[uuid('ff00')] });
   if (d !== mini.dispositivo) d.addEventListener('gattserverdisconnected', perdida);
   await engancharBluetooth(d);
 }
@@ -70,7 +71,7 @@ function conectar(){
     if (!hayBluetooth()){ ayudaSinBluetooth(); res(false); return; }
     const m = $('#modal'), c = $('#modalCard');
     c.innerHTML = `<h2>Conectá tu Mini</h2><p>Prendela y dejala cerca del celu. Si la usaste con otra app, cerrala: la Mini se conecta con una sola a la vez.</p>
-      <div class="mn-opt"><p>${window.TagStudioApp ? 'Se abre una lista. Elegí tu impresora.' : 'Se abre una lista del navegador. Elegí tu impresora y tocá Vincular.'}</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button></div>
+      <div class="mn-opt"><p>${window.TagStudioApp ? 'Se abre una lista. Tocá la que dice “PPS”: esa es tu Mini.' : 'Se abre una lista del navegador. Elegí la que dice “PPS”, que es tu Mini, y tocá Vincular.'}</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button> <button class="btn ghost" id="mnTodos" style="margin-top:8px" hidden>No aparece: ver todos los Bluetooth</button></div>
       <p class="err" id="mnErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" id="mnNo">Cancelar</button></div>`;
     m.hidden = false;
     const fin = v => { m.hidden = true; res(v); };
@@ -78,12 +79,13 @@ function conectar(){
       $('#mnErr').textContent = '';
       try { await fn(); toast('Mini conectada'); fin(true); }
       catch(e){
-        if (e && e.name === 'NotFoundError' && /cancel|chooser/i.test(e.message || '')) return;
+        if (e && e.name === 'NotFoundError' && /cancel|chooser/i.test(e.message || '')){ $('#mnTodos').hidden = false; return; }
         console.error(e);
         if ($('#mnErr')) $('#mnErr').textContent = 'No se pudo conectar. Fijate que esté prendida y que sea la Mini la que elegiste, y probá de nuevo.' + (ed.isIOS() ? ' Si no apareció ninguna lista, revisá en Ajustes → Bluefy que Bluetooth esté permitido.' : '') + ' (Detalle: ' + textoError(e) + ')';
       }
     };
-    $('#mnBle').onclick = probar(conectarBluetooth);
+    $('#mnBle').onclick = probar(() => conectarBluetooth());
+    $('#mnTodos').onclick = probar(() => conectarBluetooth(true));
     $('#mnNo').onclick = () => fin(false);
     m.onclick = e => { if (e.target === m) fin(false); };
   });

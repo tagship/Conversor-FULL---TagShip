@@ -56,7 +56,7 @@ const bluetooth = {
   async requestDevice(o){
     await iniciar();
     let d;
-    try { d = await BleClient.requestDevice({ optionalServices:o.optionalServices }); }
+    try { d = await BleClient.requestDevice({ namePrefix:o.filters ? o.filters[0].namePrefix : undefined, optionalServices:o.optionalServices }); }
     catch(e){ if (/cancel/i.test(e.message || '')) throw new DOMException('cancelled', 'NotFoundError'); throw e; }
     if (!conocidas.has(d.deviceId)) conocidas.set(d.deviceId, new Impresora(d));
     return conocidas.get(d.deviceId);
