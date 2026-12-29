@@ -3149,8 +3149,9 @@ const sinTildes = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]
 let iconTemas = [['Más usados', Object.entries(ICONS).map(([k, [l, d]]) => ({ l, q:sinTildes(l), d:d.replace(/#000/g, 'currentColor'), lado:24, usar:k }))]], iconTema = '', iconListos = false;
 async function abrirIconos(){
   if (!iconListos) try {
-    await loadScript('/icons/iconos-1.js');
+    await loadScript('/icons/iconos-2.js');
     window.ICONOS_TAGSTUDIO.forEach(([tema, l]) => iconTemas.push([tema, l.map(([n, claves, d]) => ({ l:n, q:sinTildes(n + ' ' + claves + ' ' + tema), d, lado:256, usar:d }))]));
+    if (!MINI) iconTemas.push(iconTemas.splice(1, 1)[0]);   // en la TagShip I, los de decorar van al final
     iconListos = true;
   } catch(e){ console.warn('sin biblioteca de íconos', e); }
   $('#icoTemas').innerHTML = iconListos ? ['', ...iconTemas.map(t => t[0])].map(t => `<button data-t="${esc(t)}" class="${t === iconTema ? 'on' : ''}">${esc(t || 'Todos')}</button>`).join('') : '';

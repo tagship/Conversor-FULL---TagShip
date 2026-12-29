@@ -1,8 +1,58 @@
-"""Arma studio/icons/iconos-1.js, la biblioteca de íconos del editor.
+"""Arma studio/icons/iconos-2.js, la biblioteca de íconos del editor.
 Uso: python3 armar-iconos.py CARPETA, donde CARPETA es assets/fill del paquete @phosphor-icons/core (licencia MIT).
 Cada línea: archivo|Nombre|palabras para el buscador. Si cambia la lista, subir el número del archivo (lo guarda el navegador)."""
 import json, pathlib, re, sys
 TEMAS = {
+"Stickers para decorar": """shooting-star|Estrella fugaz|deseo cielo noche decorar
+rainbow-cloud|Arcoíris con nube|color cielo decorar
+sun-horizon|Atardecer|sol amanecer playa
+cloud-sun|Sol y nube|clima cielo
+cloud-moon|Luna y nube|noche dormir
+cloud-snow|Nieve|frio invierno
+cloud-lightning|Tormenta|rayo clima
+flying-saucer|Plato volador|ovni extraterrestre
+castle-turret|Castillo|princesa cuento torre
+treasure-chest|Cofre del tesoro|pirata regalo
+sailboat|Velero|barco mar verano
+beach-ball|Pelota de playa|verano pileta
+pinwheel|Molinete|juguete viento chicos
+baseball|Pelota de béisbol|deporte
+bowling-ball|Bowling|bolos juego
+boxing-glove|Guante de box|deporte fuerza
+ping-pong|Ping pong|paleta deporte
+golf|Golf|deporte
+goggles|Antiparras|pileta nieve
+sneaker-move|Zapatilla en movimiento|running deporte
+rocket|Cohete espacial|espacio chicos
+drone|Dron|vuelo juguete
+cassette-tape|Cassette|musica retro
+radio|Radio|musica retro
+piano-keys|Piano|musica teclas
+microphone-stage|Micrófono de cantante|musica karaoke
+film-slate|Claqueta|cine pelicula
+film-strip|Cinta de película|cine foto
+smiley-melting|Carita derretida|calor
+smiley-blank|Carita sin boca|neutral
+mask-sad|Teatro triste|mascara drama
+lego-smiley|Muñequito|juguete cara chicos
+detective|Detective|misterio espia
+heart-straight-break|Corazón partido|desamor
+picnic-table|Picnic|parque comida
+lighthouse|Faro|mar costa
+windmill|Molino|campo viento
+cable-car|Teleférico|montana viaje
+hurricane|Remolino|viento espiral
+spiral|Espiral|decorar dibujo
+scribble-loop|Garabato|dibujo decorar rulo
+bomb|Bomba|explosion juego
+pentagram|Estrella de cinco puntas|decorar
+fingerprint-simple|Huellita|dedo
+tipi|Tipi|carpa indios chicos
+poker-chip|Ficha|juego azar casino
+person-simple-tai-chi|Yoga|relax ejercicio
+person-simple-ski|Esquiar|nieve invierno
+person-simple-snowboard|Snowboard|nieve invierno
+disc|Disco|musica cd""",
 "Envíos y cajas": """package|Paquete|caja envio bulto pedido
 truck|Camión|envio reparto entrega flete transporte
 truck-trailer|Camión con acoplado|transporte carga flete
@@ -496,6 +546,6 @@ for tema, lineas in TEMAS.items():
         lista.append([nombre, claves, dibujo])
     salida.append([tema, lista])
 if faltan: raise SystemExit(f"No existen o están repetidos: {faltan}")
-destino = pathlib.Path(__file__).parent.parent / "icons/iconos-1.js"
+destino = pathlib.Path(__file__).parent.parent / "icons/iconos-2.js"
 destino.write_text("/* Íconos de Phosphor (phosphoricons.com), licencia MIT, Copyright (c) 2023 Phosphor Icons */\nwindow.ICONOS_TAGSTUDIO=" + json.dumps(salida, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
 print(len(vistos), "íconos,", destino.stat().st_size // 1024, "KB;", {t: len(l) for t, l in salida})
