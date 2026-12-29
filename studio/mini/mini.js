@@ -69,7 +69,7 @@ function conectar(){
   return new Promise(res => {
     if (!hayBluetooth()){ ayudaSinBluetooth(); res(false); return; }
     const m = $('#modal'), c = $('#modalCard');
-    c.innerHTML = `<h2>Conectá tu Mini</h2><p>Prendela y cerrá la app LuckJingle si la tenés abierta: la Mini se conecta con una sola cosa a la vez.</p>
+    c.innerHTML = `<h2>Conectá tu Mini</h2><p>Prendela y dejala cerca del celu. Si la usaste con otra app, cerrala: la Mini se conecta con una sola a la vez.</p>
       <div class="mn-opt"><p>${window.TagStudioApp ? 'Se abre una lista. Elegí tu impresora.' : 'Se abre una lista del navegador. Elegí tu impresora y tocá Vincular.'}</p><button class="btn primary" id="mnBle">Conectar por Bluetooth</button></div>
       <p class="err" id="mnErr" role="alert"></p><div class="modal-actions"><button class="btn ghost" id="mnNo">Cancelar</button></div>`;
     m.hidden = false;
