@@ -1,4 +1,5 @@
 # Arma la app de iPhone y la sube a App Store Connect (TestFlight). Se corre a mano desde main.
+# MARKETING_VERSION: subirlo apenas Apple publica una versión (la 1.0 salió el 30/12/2026); la misma no se puede volver a mandar.
 # Al cambiar este archivo solo comprueba que la versión para la tienda se arme bien.
 name: Subir TagStudio a la App Store
 on:
@@ -33,8 +34,8 @@ jobs:
           xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
           xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
-          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" -c "Print :CFBundleIdentifier" -c "Print :UIDeviceFamily" \
+            MARKETING_VERSION=1.1 CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :CFBundleIdentifier" -c "Print :UIDeviceFamily" \
             build/App.xcarchive/Products/Applications/App.app/Info.plist
         working-directory: app-celular/ios/App
       - name: Firmar y subir
