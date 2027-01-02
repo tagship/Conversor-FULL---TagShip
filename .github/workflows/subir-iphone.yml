@@ -34,7 +34,7 @@ jobs:
           xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
           xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
-            MARKETING_VERSION=1.1 CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
+            MARKETING_VERSION=1.2 CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO -quiet
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" -c "Print :CFBundleIdentifier" -c "Print :UIDeviceFamily" \
             build/App.xcarchive/Products/Applications/App.app/Info.plist
         working-directory: app-celular/ios/App
